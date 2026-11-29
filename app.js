@@ -153,7 +153,7 @@
       backBtn.classList.toggle('hidden', name === 'home');
       const titles = {
         home: 'カンジフロー',
-        solo: '⚡ 高速フラッシュ暗記',
+        solo: solo.mode === 'mean' ? '📘 意味クイズ' : '⚡ 読み高速暗記',
         'battle-setup': '⚔️ 2人対面バトル',
         'relay-setup': '🤝 家族リレー協力',
         relay: '🤝 家族リレー中',
@@ -226,10 +226,10 @@
     }
   }
 
-  // ================= 1人・高速暗記モード =================
+  // ================= 1人・読み高速暗記 / 意味クイズ（別モード） =================
   const solo = {
-    style: 'quiz',      // 'quiz' | 'flash'
-    qtype: 'both',      // 'both' | 'read' | 'mean'
+    mode: 'read',       // 'read'（読み特化・意味常時表示） | 'mean'（意味4択・別モード）
+    style: 'quiz',      // 'quiz' | 'flash'（読みモード専用）
     weakOnly: false,
     queue: [],          // [{ item, qType, isRetry }]
     totalBase: 10,
@@ -265,14 +265,10 @@
     return scored.slice(0, Math.min(count, scored.length)).map(x => x.it);
   }
 
-  function decideQType(pref, idx) {
-    if (pref === 'read') return 'read';
-    if (pref === 'mean') return 'mean';
-    return idx % 2 === 0 ? 'read' : 'mean';
-  }
-
   function startSolo(opts) {
     const o = opts || {};
+    solo.mode = o.mode === 'mean' ? 'mean' : 'read';
+    if (solo.mode === 'mean') solo.style = 'quiz';
     solo.weakOnly = !!o.weakOnly;
     const customPool = o.customPool || (solo.weakOnly ? getWeakItems() : null);
     if (customPool && customPool.length === 0) {
@@ -280,9 +276,9 @@
       return;
     }
     const deck = pickSmartDeck(state.level, 10, customPool);
-    solo.queue = deck.map((item, idx) => ({
+    solo.queue = deck.map(item => ({
       item,
-      qType: decideQType(solo.qtype, idx),
+      qType: solo.mode,
       isRetry: false
     }));
     solo.totalBase = deck.length;
@@ -303,9 +299,8 @@
   }
 
   function syncSoloToolbar() {
+    $('#solo-toolbar').classList.toggle('hidden', solo.mode === 'mean');
     $$('#solo-style-seg .seg-btn').forEach(b => b.classList.toggle('active', b.dataset.style === solo.style));
-    $$('#solo-qtype-pills .pill-btn').forEach(b => b.classList.toggle('active', b.dataset.qtype === solo.qtype));
-    $('#solo-qtype-pills').classList.toggle('hidden', solo.style === 'flash');
   }
 
   function updateSoloHud() {
@@ -348,7 +343,7 @@
     updateSoloHud();
 
     $('#solo-result-view').classList.add('hidden');
-    if (solo.style === 'flash') {
+    if (solo.mode === 'read' && solo.style === 'flash') {
       $('#solo-quiz-view').classList.add('hidden');
       $('#solo-flash-view').classList.remove('hidden');
       renderFlashCard();
@@ -363,7 +358,7 @@
     const cur = solo.current;
     const it = cur.item;
     const lv = levelMeta(it.cat);
-    const qType = solo.qtype === 'both' ? cur.qType : solo.qtype;
+    const qType = solo.mode;
     cur.activeQType = qType;
 
     $('#solo-cat-tag').textContent = (cur.isRetry ? '🔁 リトライ · ' : '') + lv.badge + ' ' + lv.short;
@@ -374,6 +369,16 @@
     const kEl = $('#solo-kanji');
     kEl.textContent = it.k;
     kEl.classList.toggle('long-word', it.k.length >= 3);
+
+    // 読みモードでは意味を常に表示（意味クイズモードでは非表示）
+    const meanWrap = $('#solo-meaning-always');
+    if (qType === 'read') {
+      meanWrap.classList.remove('hidden');
+      $('#solo-meaning-text').textContent = it.m;
+    } else {
+      meanWrap.classList.add('hidden');
+    }
+
     renderMasteryDots($('#solo-mastery-dots'), getRec(it.id));
 
     $('#solo-ribbon').classList.add('hidden');
@@ -441,14 +446,20 @@
       solo.recap.push({ item: it, missed: !isOk });
     }
 
-    // 高速インプット帯を表示
+    // 回答直後の高速インプット帯を表示（読みモードは意味を常時表示済みなので重複を出さない）
     const rib = $('#solo-ribbon');
     rib.classList.remove('hidden', 'is-wrong');
     if (!isOk) rib.classList.add('is-wrong');
     $('#solo-judge').textContent = isOk ? '◎ せいかい！' : '✕ おしい！（あとでもう1回！）';
     $('#solo-ans-read').textContent = it.r;
     $('#solo-ans-sub').textContent = it.sub;
-    $('#solo-ans-mean').textContent = it.m;
+    const ansMean = $('#solo-ans-mean');
+    if (cur.activeQType === 'mean') {
+      ansMean.classList.remove('hidden');
+      ansMean.textContent = it.m;
+    } else {
+      ansMean.classList.add('hidden');
+    }
     $('#solo-ans-hint').textContent = it.e;
 
     updateSoloHud();
@@ -464,7 +475,7 @@
     }
   }
 
-  // ---- フラッシュめくり ----
+  // ---- フラッシュめくり（読み特化・意味常時表示） ----
   function renderFlashCard() {
     const cur = solo.current;
     const it = cur.item;
@@ -473,11 +484,12 @@
     const card = $('#flash-card');
     card.classList.remove('flipped', 'swipe-know', 'swipe-again');
     $('#flash-cat-tag').textContent = (cur.isRetry ? '🔁 リトライ · ' : '') + lv.badge + ' ' + lv.short;
-    $('#flash-state-tag').textContent = 'タップで答え';
+    $('#flash-state-tag').textContent = 'タップで読みを見る';
 
     const kEl = $('#flash-kanji');
     kEl.textContent = it.k;
     kEl.classList.toggle('long-word', it.k.length >= 3);
+    $('#flash-meaning-text').textContent = it.m;
 
     $('#flash-front-tip').classList.remove('hidden');
     $('#flash-back').classList.add('hidden');
@@ -486,7 +498,6 @@
 
     $('#flash-read').textContent = it.r;
     $('#flash-sub').textContent = it.sub;
-    $('#flash-mean').textContent = it.m;
     $('#flash-example').textContent = it.e;
   }
 
@@ -580,7 +591,7 @@
   const battle = {
     level: 'g12',
     target: 7,
-    qtype: 'both',
+    qtype: 'read',    // 'read'（読み特化・意味常時表示） | 'mean'（意味クイズ別モード）
     handicap: 'none', // 'none' | 'p1' | 'p2'
     p1Score: 0,
     p2Score: 0,
@@ -605,6 +616,7 @@
         lv.badge + ' ' + esc(lv.short) +
       '</button>'
     )).join('');
+    $$('#battle-qtype-chips .chip-opt').forEach(b => b.classList.toggle('active', b.dataset.val === battle.qtype));
     showScreen('battle-setup');
   }
 
@@ -641,7 +653,7 @@
 
     if (battle.deck.length === 0) battle.deck = shuffle(getPool(battle.level));
     const item = battle.deck.pop();
-    const qType = decideQType(battle.qtype, battle.round);
+    const qType = battle.qtype === 'mean' ? 'mean' : 'read';
     battle.round++;
     battle.current = { item, qType };
     battle.roundOver = false;
@@ -659,6 +671,16 @@
       const kEl = $('#b-' + side + '-kanji');
       kEl.textContent = item.k;
       kEl.classList.toggle('long-word', item.k.length >= 3);
+
+      // 読みバトルでは意味を常時表示（意味クイズバトルでは非表示）
+      const mEl = $('#b-' + side + '-meaning');
+      if (qType === 'read') {
+        mEl.textContent = item.m;
+        mEl.classList.remove('hidden');
+      } else {
+        mEl.classList.add('hidden');
+      }
+
       const msgEl = $('#b-' + side + '-msg');
       msgEl.classList.add('hidden');
       msgEl.className = 'battle-flash-msg hidden';
@@ -780,6 +802,7 @@
   // ================= 家族リレー協力 =================
   const relay = {
     members: [],
+    qtype: 'read',    // 'read'（読み特化・意味常時表示） | 'mean'（意味クイズ別モード）
     burst: 2,
     runnerIdx: 0,
     leftInTurn: 2,
@@ -797,6 +820,7 @@
 
   function openRelaySetup() {
     $$('#relay-count-chips .chip-opt').forEach(b => b.classList.toggle('active', Number(b.dataset.val) === state.relayCount));
+    $$('#relay-qtype-chips .chip-opt').forEach(b => b.classList.toggle('active', b.dataset.val === relay.qtype));
     $$('#relay-burst-chips .chip-opt').forEach(b => b.classList.toggle('active', Number(b.dataset.val) === state.relayBurst));
     renderRelayMemberInputs();
     showScreen('relay-setup');
@@ -921,7 +945,7 @@
 
     const runner = relay.members[relay.runnerIdx];
     const item = pickRelayItem(runner.level);
-    const qType = Math.random() < 0.55 ? 'read' : 'mean';
+    const qType = relay.qtype === 'mean' ? 'mean' : 'read';
     relay.current = { item, qType };
     relay.answered = false;
 
@@ -938,6 +962,15 @@
     const kEl = $('#relay-kanji');
     kEl.textContent = item.k;
     kEl.classList.toggle('long-word', item.k.length >= 3);
+
+    // 読みリレーでは意味を常に表示（意味クイズリレーでは非表示）
+    const meanWrap = $('#relay-meaning-always');
+    if (qType === 'read') {
+      meanWrap.classList.remove('hidden');
+      $('#relay-meaning-text').textContent = item.m;
+    } else {
+      meanWrap.classList.add('hidden');
+    }
 
     $('#relay-ribbon').classList.add('hidden');
     $('#btn-relay-next').classList.add('hidden');
@@ -957,6 +990,7 @@
     relay.answered = true;
     const isOk = btn.dataset.ok === '1';
     const item = relay.current.item;
+    const qType = relay.current.qType;
     const runner = relay.members[relay.runnerIdx];
     runner.tried++;
     relay.leftInTurn--;
@@ -993,7 +1027,13 @@
     $('#relay-judge').textContent = isOk ? '◎ ナイス！バトンをつないだ！' : '✕ おしい！（ハート -1）';
     $('#relay-ans-read').textContent = item.r;
     $('#relay-ans-sub').textContent = item.sub;
-    $('#relay-ans-mean').textContent = item.m;
+    const ansMean = $('#relay-ans-mean');
+    if (qType === 'mean') {
+      ansMean.classList.remove('hidden');
+      ansMean.textContent = item.m;
+    } else {
+      ansMean.classList.add('hidden');
+    }
     $('#relay-ans-hint').textContent = item.e;
 
     const nextBtn = $('#btn-relay-next');
@@ -1158,15 +1198,16 @@
   });
 
   // ホーム：モード起動
-  $('#btn-mode-solo').addEventListener('click', () => startSolo({ weakOnly: false }));
-  $('#btn-weak-drill').addEventListener('click', () => startSolo({ weakOnly: true }));
+  $('#btn-mode-solo').addEventListener('click', () => startSolo({ mode: 'read', weakOnly: false }));
+  $('#btn-mode-meaning').addEventListener('click', () => startSolo({ mode: 'mean', weakOnly: false }));
+  $('#btn-weak-drill').addEventListener('click', () => startSolo({ mode: 'read', weakOnly: true }));
   $('#btn-mode-battle').addEventListener('click', () => { Sound.tap(); openBattleSetup(); });
   $('#btn-mode-relay').addEventListener('click', () => { Sound.tap(); openRelaySetup(); });
 
-  // 1人・高速暗記
+  // 1人・読み高速暗記 / 意味クイズ
   $('#solo-style-seg').addEventListener('click', e => {
     const btn = e.target.closest('.seg-btn');
-    if (!btn || btn.dataset.style === solo.style) return;
+    if (!btn || btn.dataset.style === solo.style || solo.mode === 'mean') return;
     solo.style = btn.dataset.style;
     Sound.tap();
     syncSoloToolbar();
@@ -1183,17 +1224,6 @@
         $('#solo-quiz-view').classList.remove('hidden');
         renderQuizCard();
       }
-    }
-  });
-
-  $('#solo-qtype-pills').addEventListener('click', e => {
-    const btn = e.target.closest('.pill-btn');
-    if (!btn || btn.dataset.qtype === solo.qtype) return;
-    solo.qtype = btn.dataset.qtype;
-    Sound.tap();
-    syncSoloToolbar();
-    if (solo.current && !solo.answered && solo.style === 'quiz') {
-      renderQuizCard();
     }
   });
 
@@ -1238,10 +1268,10 @@
     else if (dx < -55) judgeFlashCard(false);
   }, { passive: true });
 
-  $('#btn-solo-again').addEventListener('click', () => startSolo({ weakOnly: solo.weakOnly }));
+  $('#btn-solo-again').addEventListener('click', () => startSolo({ mode: solo.mode, weakOnly: solo.weakOnly }));
   $('#btn-solo-weak').addEventListener('click', () => {
     const missed = solo.recap.filter(r => r.missed).map(r => r.item);
-    startSolo({ customPool: missed });
+    startSolo({ mode: solo.mode, customPool: missed });
   });
   $('#btn-solo-home').addEventListener('click', () => { Sound.tap(); showScreen('home'); });
 
@@ -1304,6 +1334,13 @@
     saveState();
     $$('#relay-count-chips .chip-opt').forEach(b => b.classList.toggle('active', b === btn));
     renderRelayMemberInputs();
+    Sound.tap();
+  });
+  $('#relay-qtype-chips').addEventListener('click', e => {
+    const btn = e.target.closest('.chip-opt');
+    if (!btn) return;
+    relay.qtype = btn.dataset.val;
+    $$('#relay-qtype-chips .chip-opt').forEach(b => b.classList.toggle('active', b === btn));
     Sound.tap();
   });
   $('#relay-burst-chips').addEventListener('click', e => {
