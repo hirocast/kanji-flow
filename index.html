@@ -12,7 +12,7 @@
   <link rel="manifest" href="manifest.json" />
   <link rel="icon" type="image/svg+xml" href="icon.svg" />
   <link rel="apple-touch-icon" href="apple-touch-icon.png" />
-  <link rel="stylesheet" href="style.css?v=4" />
+  <link rel="stylesheet" href="style.css?v=5" />
 </head>
 <body>
   <div id="app">
@@ -42,7 +42,7 @@
           </div>
           <div class="mastery-ring" aria-label="習得進捗">
             <strong id="home-master-count">0</strong>
-            <span>/ <em id="home-total-count">225</em> 習得</span>
+            <span>/ <em id="home-total-count">465</em> 習得</span>
           </div>
         </div>
         <div class="progress-track" aria-hidden="true">
@@ -107,7 +107,7 @@
 
       <div class="home-footer-actions">
         <button id="btn-weak-drill" class="sub-action weak hidden" type="button">🔥 苦手な漢字だけ特訓（<span id="weak-count">0</span>問）</button>
-        <button id="btn-home-zukan" class="sub-action" type="button">📖 漢字マスター帳をみる（全225語）</button>
+        <button id="btn-home-zukan" class="sub-action" type="button">📖 漢字マスター帳をみる（全465語）</button>
       </div>
     </main>
 
@@ -484,7 +484,7 @@
       <section class="zukan-header">
         <div class="zukan-title-row">
           <h2>📖 漢字マスター帳</h2>
-          <span class="zukan-count" id="zukan-count">0 / 225 習得</span>
+          <span class="zukan-count" id="zukan-count">0 / 465 習得</span>
         </div>
         <input id="zukan-search" class="search-input" type="search" placeholder="漢字・よみ・意味でさがす（例：ひまわり、花）" autocomplete="off" />
         <div class="zukan-filters">
@@ -521,8 +521,8 @@
     <div id="toast" class="toast" role="status" aria-live="polite"></div>
   </div>
 
-  <script src="kanji_data.js?v=4"></script>
+  <script src="kanji_data.js?v=5"></script>
   <script src="sound.js?v=3"></script>
-  <script src="app.js?v=4"></script>
+  <script src="app.js?v=5"></script>
 </body>
 </html>

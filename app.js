@@ -205,10 +205,11 @@
     $('#home-master-bar').style.width = Math.round((mastered / total) * 100) + '%';
     $('#home-best-combo').textContent = '🔥 最高コンボ ' + state.bestCombo;
     $('#home-family-best').textContent = '🤝 家族ベスト ' + state.familyBestScore + '問';
+    $('#btn-home-zukan').textContent = '📖 漢字マスター帳をみる（全' + total + '語）';
 
     const strip = $('#home-level-strip');
     strip.innerHTML = LEVELS.map(lv => (
-      '<button type="button" class="level-pill' + (lv.id === state.level ? ' active' : '') + '" data-lv="' + lv.id + '" role="radio" aria-checked="' + (lv.id === state.level) + '">' +
+      '<button type="button" class="level-pill' + (lv.id === state.level ? ' active' : '') + (lv.id === 'mix' ? ' full-span' : '') + '" data-lv="' + lv.id + '" role="radio" aria-checked="' + (lv.id === state.level) + '">' +
         '<span>' + lv.badge + '</span><span>' + esc(lv.short) + '</span>' +
       '</button>'
     )).join('');
