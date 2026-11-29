@@ -1,6 +1,6 @@
 // File: boot.js
 // カンジフロー：起動時エラー捕捉＆ファイル読み込みチェッカー
-window.KF_APP_VER = '20261129c';
+window.KF_APP_VER = '20261129d';
 window.KF_LOADED = [];
 window.KF_ERR_LOG = [];
 window.KF_FILES = ['kanji_data.js', 'sound.js', 'app.js', 'infra.js'];

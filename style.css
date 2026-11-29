@@ -805,6 +805,61 @@ button, input, select {
   background: #b7791f;
 }
 
+.ribbon-badge.syn {
+  background: #5a3e85;
+}
+
+.syn-list {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+}
+
+.syn-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(90, 62, 133, 0.1);
+  border: 1px solid rgba(90, 62, 133, 0.24);
+  color: #442b6b;
+  font-size: 12px;
+  font-weight: 800;
+  line-height: 1.4;
+}
+
+.syn-chip small {
+  font-size: 10.5px;
+  font-weight: 700;
+  opacity: 0.85;
+}
+
+button.syn-chip.linkable {
+  cursor: pointer;
+  background: rgba(90, 62, 133, 0.14);
+  border-color: rgba(90, 62, 133, 0.42);
+  transition: transform 0.12s ease, background 0.15s ease;
+}
+
+button.syn-chip.linkable:active {
+  transform: scale(0.96);
+  background: rgba(90, 62, 133, 0.24);
+}
+
+.detail-syn-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 12px;
+  background: rgba(90, 62, 133, 0.06);
+  border: 1px solid rgba(90, 62, 133, 0.16);
+  text-align: left;
+}
+
 .ribbon-mean {
   margin: 0;
   font-size: 14.5px;

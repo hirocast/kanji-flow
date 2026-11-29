@@ -1598,7 +1598,7 @@
     const items = KD.ITEMS.filter(it => {
       if (lvFilter !== 'all' && it.cat !== lvFilter) return false;
       if (!q) return true;
-      const hay = (it.id + ' ' + it.k + ' ' + it.r + ' ' + (it.wrongs || []).join(' ') + ' ' + it.m).toLowerCase();
+      const hay = (it.id + ' ' + it.k + ' ' + it.r + ' ' + (it.wrongs || []).join(' ') + ' ' + (it.syns || []).join(' ') + ' ' + it.m).toLowerCase();
       return hay.indexOf(q) >= 0;
     });
     $('#dev-list-count').textContent = '表示中：' + items.length + ' / ' + KD.ITEMS.length + ' 語（緑＝正答、赤＝誤読選択肢）';
@@ -1608,6 +1608,7 @@
     $('#dev-list-body').innerHTML = items.map(it => {
       const lv = lvMap[it.cat] || { badge: '', short: it.cat };
       const wrongs = Array.isArray(it.wrongs) ? it.wrongs : [];
+      const syns = Array.isArray(it.syns) ? it.syns : [];
       const pitchTxt = typeof KD.formatPitch === 'function' ? KD.formatPitch(it) : it.r;
       return '<div class="dev-row">' +
         '<div class="dev-row-top">' +
@@ -1624,7 +1625,9 @@
           '<span class="dev-ch ok">◎ ' + esc(it.r) + '</span>' +
           wrongs.map(w => '<span class="dev-ch ng">✕ ' + esc(w) + '</span>').join('') +
         '</div>' +
-        '<div class="dev-meta"><b>意味:</b> ' + esc(it.m) + ' ／ <b>例文:</b> ' + esc(it.e) + '</div>' +
+        '<div class="dev-meta"><b>意味:</b> ' + esc(it.m) +
+          (syns.length ? (' ／ <b>類語:</b> ' + esc(syns.join('・'))) : '') +
+          ' ／ <b>例文:</b> ' + esc(it.e) + '</div>' +
       '</div>';
     }).join('');
   }

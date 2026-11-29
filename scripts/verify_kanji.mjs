@@ -213,7 +213,7 @@ if (!KD || !Array.isArray(KD.ITEMS) || !Array.isArray(KD.LEVELS)) {
     }
   }
 
-  // ACCENTS / SPEECH_HINTS のキー存在チェック
+  // ACCENTS / SPEECH_HINTS / SYNONYMS のキー存在＆妥当性チェック
   if (KD.ACCENTS && typeof KD.ACCENTS === 'object') {
     for (const k of Object.keys(KD.ACCENTS)) {
       if (!seenKanji.has(k)) {
@@ -225,6 +225,32 @@ if (!KD || !Array.isArray(KD.ITEMS) || !Array.isArray(KD.LEVELS)) {
     for (const k of Object.keys(KD.SPEECH_HINTS)) {
       if (!seenKanji.has(k)) {
         fail(`SPEECH_HINTS に存在しない漢字キーがあります: "${k}"`);
+      }
+    }
+  }
+  if (KD.SYNONYMS && typeof KD.SYNONYMS === 'object') {
+    const readByK = Object.create(null);
+    ITEMS.forEach(it => { readByK[it.k] = it.r; });
+    for (const [k, arr] of Object.entries(KD.SYNONYMS)) {
+      if (!seenKanji.has(k)) {
+        fail(`SYNONYMS に存在しない漢字キーがあります: "${k}"`);
+        continue;
+      }
+      if (!Array.isArray(arr) || arr.length === 0 || arr.length > 4) {
+        fail(`SYNONYMS["${k}"] は1〜4件の配列である必要があります`);
+        continue;
+      }
+      const seenSyn = new Set();
+      for (const s of arr) {
+        const str = typeof s === 'string' ? s.trim() : '';
+        const base = str.split('（')[0];
+        if (!str || base === k || str === readByK[k]) {
+          fail(`SYNONYMS["${k}"] に不正または自己参照の類語があります: "${s}"`);
+        }
+        if (seenSyn.has(str)) {
+          fail(`SYNONYMS["${k}"] に重複する類語があります: "${s}"`);
+        }
+        seenSyn.add(str);
       }
     }
   }

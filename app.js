@@ -3,7 +3,7 @@
 (function () {
   'use strict';
 
-  const { LEVELS, ITEMS, BY_ID, getPool, buildChoices } = window.KanjiData;
+  const { LEVELS, ITEMS, BY_ID, BY_KANJI, getPool, buildChoices } = window.KanjiData;
   const Sound = window.Sound;
 
   const STORAGE_KEY = 'kanji_flow_v1';
@@ -16,6 +16,32 @@
       .replace(/</g, '&lt;')
       .replace(/>/g, '&gt;')
       .replace(/"/g, '&quot;');
+  }
+
+  // 類似語チップの描画（収録465語と一致する語は読みを自動付与し、図鑑詳細ではタップ遷移に対応）
+  function renderSynonyms(rowEl, listEl, item, opts) {
+    if (!rowEl || !listEl) return;
+    const syns = (item && Array.isArray(item.syns)) ? item.syns : [];
+    if (!syns.length) {
+      rowEl.classList.add('hidden');
+      listEl.innerHTML = '';
+      return;
+    }
+    const linkable = !!(opts && opts.linkable);
+    listEl.innerHTML = syns.map(raw => {
+      const s = String(raw || '').trim();
+      const base = s.split('（')[0];
+      const linked = BY_KANJI && BY_KANJI[base];
+      let labelHtml = esc(s);
+      if (linked && !s.includes('（') && linked.r && linked.r !== s) {
+        labelHtml = esc(s) + '<small>（' + esc(linked.r) + '）</small>';
+      }
+      if (linkable && linked && linked.id !== item.id) {
+        return '<button type="button" class="syn-chip linkable" data-detail-id="' + esc(linked.id) + '">' + labelHtml + ' ↗</button>';
+      }
+      return '<span class="syn-chip">' + labelHtml + '</span>';
+    }).join('');
+    rowEl.classList.remove('hidden');
   }
 
   function shuffle(arr) {
@@ -604,6 +630,7 @@
     $('#solo-ans-sub').textContent = it.sub;
     $('#solo-ans-mean').textContent = it.m;
     $('#solo-ans-hint').textContent = it.e;
+    renderSynonyms($('#solo-syn-row'), $('#solo-ans-syn'), it);
 
     updateSoloHud();
 
@@ -638,6 +665,7 @@
     $('#flash-sub').textContent = it.sub;
     $('#flash-mean').textContent = it.m;
     $('#flash-example').textContent = it.e;
+    renderSynonyms($('#flash-syn-row'), $('#flash-syn'), it);
   }
 
   function flipFlashCard() {
@@ -792,6 +820,7 @@
     $('#battle-teach-sub').textContent = item.sub;
     $('#battle-teach-mean').textContent = item.m;
     $('#battle-teach-example').textContent = item.e;
+    renderSynonyms($('#battle-syn-row'), $('#battle-teach-syn'), item);
     const isFinished = battle.p1Score >= battle.target || battle.p2Score >= battle.target;
     $('#btn-battle-next').textContent = isFinished ? '結果を見る ▶' : 'つぎへ ▶';
     $('#battle-teach').classList.remove('hidden');
@@ -1177,6 +1206,7 @@
     $('#relay-ans-sub').textContent = item.sub;
     $('#relay-ans-mean').textContent = item.m;
     $('#relay-ans-hint').textContent = item.e;
+    renderSynonyms($('#relay-syn-row'), $('#relay-ans-syn'), item);
 
     const nextBtn = $('#btn-relay-next');
     nextBtn.classList.remove('hidden');
@@ -1260,7 +1290,7 @@
       if (zukan.status === 'weak' && !(r && r.weak)) return false;
       if (zukan.status === 'new' && r && (r.ok > 0 || r.ng > 0)) return false;
       if (q) {
-        const hay = (it.k + ' ' + it.r + ' ' + it.m + ' ' + it.sub).toLowerCase();
+        const hay = (it.k + ' ' + it.r + ' ' + it.m + ' ' + it.sub + ' ' + (it.syns || []).join(' ')).toLowerCase();
         if (hay.indexOf(q) < 0) return false;
       }
       return true;
@@ -1299,6 +1329,7 @@
     $('#detail-sub').textContent = it.sub;
     $('#detail-mean').textContent = it.m;
     $('#detail-hint').textContent = it.e;
+    renderSynonyms($('#detail-syn-row'), $('#detail-syn'), it, { linkable: true });
     $('#detail-stats').textContent = 'せいかい ' + r.ok + '回 ／ まちがい ' + r.ng + '回' + (r.m >= 3 ? ' ｜ 極マスター！' : '');
     $('#kanji-detail-modal').classList.remove('hidden');
     Sound.tap();
@@ -1538,6 +1569,10 @@
   });
   $('#btn-detail-speak').addEventListener('click', () => {
     if (zukan.activeItem) Sound.speak(zukan.activeItem);
+  });
+  $('#detail-syn').addEventListener('click', e => {
+    const btn = e.target.closest('[data-detail-id]');
+    if (btn) openKanjiDetail(btn.dataset.detailId);
   });
 
   // おさらいリスト共通タップ読み上げ

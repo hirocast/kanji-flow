@@ -27,7 +27,7 @@
   <link rel="icon" type="image/png" sizes="64x64" href="favicon.png" />
   <link rel="icon" type="image/svg+xml" href="icon.svg" />
   <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png" />
-  <link rel="stylesheet" href="style.css?v=20261129c" />
+  <link rel="stylesheet" href="style.css?v=20261129d" />
 </head>
 <body>
   <div id="app">
@@ -190,6 +190,10 @@
                 <span class="ribbon-badge example">例文</span>
                 <p class="ribbon-hint" id="solo-ans-hint">大きな森の中で、たくさんの鳥が鳴いている。</p>
               </div>
+              <div class="ribbon-row hidden" id="solo-syn-row">
+                <span class="ribbon-badge syn">類語</span>
+                <div class="syn-list" id="solo-ans-syn"></div>
+              </div>
             </div>
           </div>
         </article>
@@ -223,6 +227,10 @@
               <div class="ribbon-row">
                 <span class="ribbon-badge example">例文</span>
                 <p class="ribbon-hint" id="flash-example">夏の青空の下で、背の高い向日葵が元気よく咲いている。</p>
+              </div>
+              <div class="ribbon-row hidden" id="flash-syn-row">
+                <span class="ribbon-badge syn">類語</span>
+                <div class="syn-list" id="flash-syn"></div>
               </div>
             </div>
           </div>
@@ -349,6 +357,10 @@
             <div class="bridge-teach-row">
               <span class="ribbon-badge example">例文</span>
               <p id="battle-teach-example">大きな森の中で、たくさんの鳥が鳴いている。</p>
+            </div>
+            <div class="bridge-teach-row hidden" id="battle-syn-row">
+              <span class="ribbon-badge syn">類語</span>
+              <div class="syn-list" id="battle-teach-syn"></div>
             </div>
           </div>
           <button id="btn-battle-next" class="primary-btn battle-next-btn" type="button">つぎへ ▶</button>
@@ -479,6 +491,10 @@
                 <span class="ribbon-badge example">例文</span>
                 <p class="ribbon-hint" id="relay-ans-hint"></p>
               </div>
+              <div class="ribbon-row hidden" id="relay-syn-row">
+                <span class="ribbon-badge syn">類語</span>
+                <div class="syn-list" id="relay-ans-syn"></div>
+              </div>
             </div>
           </div>
         </article>
@@ -549,6 +565,10 @@
         </div>
         <p class="detail-mean" id="detail-mean">木がたくさんしげった場所</p>
         <p class="detail-hint" id="detail-hint">大きな森の中で、たくさんの鳥が鳴いている。</p>
+        <div class="detail-syn-row hidden" id="detail-syn-row">
+          <span class="ribbon-badge syn">類語</span>
+          <div class="syn-list" id="detail-syn"></div>
+        </div>
         <div class="detail-stats" id="detail-stats"></div>
         <button id="btn-detail-speak" class="primary-btn" type="button">🔊 読み方をきく</button>
       </div>
@@ -558,11 +578,11 @@
     <div id="toast" class="toast" role="status" aria-live="polite"></div>
   </div>
 
-  <script src="boot.js?v=20261129c"></script>
-  <script src="kanji_data.js?v=20261129c"></script>
-  <script src="sound.js?v=20261129c"></script>
-  <script src="app.js?v=20261129c"></script>
-  <script src="infra.js?v=20261129c"></script>
-  <script src="boot_check.js?v=20261129c"></script>
+  <script src="boot.js?v=20261129d"></script>
+  <script src="kanji_data.js?v=20261129d"></script>
+  <script src="sound.js?v=20261129d"></script>
+  <script src="app.js?v=20261129d"></script>
+  <script src="infra.js?v=20261129d"></script>
+  <script src="boot_check.js?v=20261129d"></script>
 </body>
 </html>
