@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <rect width="512" height="512" rx="112" fill="#f7f1e6"/>
+  <rect x="44" y="44" width="424" height="424" rx="84" fill="#d9483b"/>
+  <rect x="66" y="66" width="380" height="380" rx="68" fill="none" stroke="#fffdf8" stroke-opacity="0.45" stroke-width="10"/>
+  <text x="256" y="348" text-anchor="middle" font-family="'Hiragino Mincho ProN', 'Yu Mincho', 'Noto Serif JP', serif" font-size="272" font-weight="900" fill="#fffdf8">漢</text>
+</svg>

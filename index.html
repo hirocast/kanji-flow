@@ -1,0 +1,477 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>カンジフロー｜漢字の読みと意味を家族で高速マスター</title>
+  <meta name="description" content="見て・押して・めくるだけ！漢字の読み方と意味を高速で覚えられ、2人対面早押しバトルや家族リレー協力でみんな一緒に楽しめる無料Webアプリ。" />
+  <meta name="theme-color" content="#faf6ef" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="カンジフロー" />
+  <link rel="manifest" href="manifest.json" />
+  <link rel="icon" type="image/svg+xml" href="icon.svg" />
+  <link rel="apple-touch-icon" href="apple-touch-icon.png" />
+  <link rel="stylesheet" href="style.css?v=1" />
+</head>
+<body>
+  <div id="app">
+    <!-- 共通トップバー（対戦中のみ非表示） -->
+    <header id="topbar" class="topbar">
+      <div class="topbar-left">
+        <button id="btn-home-back" class="icon-btn hidden" type="button" aria-label="ホームへもどる">←</button>
+        <div class="brand" id="brand-btn" role="button" tabindex="0">
+          <span class="hanko-mark" aria-hidden="true">漢</span>
+          <span class="brand-name" id="topbar-title">カンジフロー</span>
+        </div>
+      </div>
+      <div class="topbar-right">
+        <button id="btn-toggle-speech" class="icon-btn active" type="button" aria-label="音声読み上げ" title="読み上げ ON/OFF">🗣️</button>
+        <button id="btn-toggle-sfx" class="icon-btn active" type="button" aria-label="効果音" title="効果音 ON/OFF">🔊</button>
+        <button id="btn-open-zukan" class="icon-btn" type="button" aria-label="漢字図鑑" title="漢字マスター帳">📖</button>
+      </div>
+    </header>
+
+    <!-- ================= ホーム画面 ================= -->
+    <main id="screen-home" class="screen active">
+      <section class="hero">
+        <div class="hero-top">
+          <div class="hero-copy">
+            <h1>カンジフロー</h1>
+            <p class="hero-lead">読みと意味を、押して高速暗記。<br>1人でも家族でも、一瞬であそべる。</p>
+          </div>
+          <div class="mastery-ring" aria-label="習得進捗">
+            <strong id="home-master-count">0</strong>
+            <span>/ <em id="home-total-count">225</em> 習得</span>
+          </div>
+        </div>
+        <div class="progress-track" aria-hidden="true">
+          <div class="progress-fill" id="home-master-bar"></div>
+        </div>
+        <div class="hero-meta">
+          <span id="home-best-combo">🔥 最高コンボ 0</span>
+          <span id="home-family-best">🤝 家族ベスト 0問</span>
+        </div>
+      </section>
+
+      <section class="section-block">
+        <div class="section-head">
+          <h2>1. レベルをえらぶ</h2>
+          <span class="level-desc" id="home-level-desc">基礎の漢字・身近なことば</span>
+        </div>
+        <div class="level-strip" id="home-level-strip" role="radiogroup" aria-label="漢字レベル選択"></div>
+      </section>
+
+      <section class="section-block">
+        <div class="section-head">
+          <h2>2. あそび方をえらぶ</h2>
+        </div>
+        <div class="mode-list">
+          <button id="btn-mode-solo" class="mode-card primary" type="button">
+            <span class="mode-ico" aria-hidden="true">⚡</span>
+            <span class="mode-body">
+              <strong>1人・高速フラッシュ暗記</strong>
+              <small>スピード4択＆めくりカード。間違いは自動で即リトライ！</small>
+            </span>
+            <span class="mode-arrow" aria-hidden="true">▶</span>
+          </button>
+
+          <button id="btn-mode-battle" class="mode-card battle" type="button">
+            <span class="mode-ico" aria-hidden="true">⚔️</span>
+            <span class="mode-body">
+              <strong>2人対面・早押しバトル</strong>
+              <small>スマホ1台を机に置いて上下で同時勝負！親子ハンデつき</small>
+            </span>
+            <span class="mode-arrow" aria-hidden="true">▶</span>
+          </button>
+
+          <button id="btn-mode-relay" class="mode-card relay" type="button">
+            <span class="mode-ico" aria-hidden="true">🤝</span>
+            <span class="mode-body">
+              <strong>家族リレー協力</strong>
+              <small>2〜4人で順番に回して連続正解！1人ずつレベル設定OK</small>
+            </span>
+            <span class="mode-arrow" aria-hidden="true">▶</span>
+          </button>
+        </div>
+      </section>
+
+      <div class="home-footer-actions">
+        <button id="btn-weak-drill" class="sub-action weak hidden" type="button">🔥 苦手な漢字だけ特訓（<span id="weak-count">0</span>問）</button>
+        <button id="btn-home-zukan" class="sub-action" type="button">📖 漢字マスター帳をみる（全225語）</button>
+      </div>
+    </main>
+
+    <!-- ================= 1人・高速暗記画面 ================= -->
+    <main id="screen-solo" class="screen">
+      <div class="solo-toolbar">
+        <div class="seg-control" id="solo-style-seg" role="tablist" aria-label="学習スタイル">
+          <button type="button" class="seg-btn active" data-style="quiz">⚡ 4択スピード</button>
+          <button type="button" class="seg-btn" data-style="flash">🃏 フラッシュめくり</button>
+        </div>
+        <div class="qtype-pills" id="solo-qtype-pills">
+          <button type="button" class="pill-btn active" data-qtype="both">読み＆意味</button>
+          <button type="button" class="pill-btn" data-qtype="read">読み</button>
+          <button type="button" class="pill-btn" data-qtype="mean">意味</button>
+        </div>
+      </div>
+
+      <div class="session-hud">
+        <span class="hud-chip" id="solo-progress">1 / 10</span>
+        <span class="hud-chip combo" id="solo-combo">🔥 0</span>
+        <span class="hud-chip retry hidden" id="solo-retry-chip">🔁 復習 0</span>
+      </div>
+
+      <!-- 4択スピード -->
+      <section id="solo-quiz-view" class="solo-stage">
+        <article class="karuta-card" id="solo-card">
+          <div class="card-meta">
+            <span class="cat-tag" id="solo-cat-tag">🌱 小1〜2</span>
+            <span class="prompt-tag" id="solo-prompt-tag">よみかたは？</span>
+            <button type="button" class="speak-mini" id="btn-solo-speak" aria-label="読み上げる">🔊</button>
+          </div>
+          <div class="kanji-hero" id="solo-kanji">森</div>
+          <div class="mastery-dots" id="solo-mastery-dots" aria-label="習熟度"></div>
+
+          <!-- 回答直後の高速インプット帯 -->
+          <div class="answer-ribbon hidden" id="solo-ribbon">
+            <div class="ribbon-head">
+              <span class="ribbon-judge" id="solo-judge">◎ 正解！</span>
+              <strong class="ribbon-read" id="solo-ans-read">もり</strong>
+              <span class="ribbon-sub" id="solo-ans-sub">シン・もり</span>
+            </div>
+            <p class="ribbon-mean" id="solo-ans-mean">木がたくさんしげった場所</p>
+            <p class="ribbon-hint" id="solo-ans-hint">「木」が3つ集まると大きな森になるよ！</p>
+          </div>
+        </article>
+
+        <div class="choices-grid" id="solo-choices"></div>
+
+        <button id="btn-solo-next" class="primary-btn hidden" type="button">つぎの問題へ ▶</button>
+      </section>
+
+      <!-- フラッシュめくり -->
+      <section id="solo-flash-view" class="solo-stage hidden">
+        <article class="flash-card" id="flash-card" role="button" tabindex="0" aria-label="カードをめくる">
+          <div class="flash-top">
+            <span class="cat-tag" id="flash-cat-tag">🌱 小1〜2</span>
+            <span class="flash-state" id="flash-state-tag">タップで答え</span>
+            <button type="button" class="speak-mini" id="btn-flash-speak" aria-label="読み上げる">🔊</button>
+          </div>
+          <div class="kanji-hero flash-kanji" id="flash-kanji">向日葵</div>
+          <div class="flash-front-tip" id="flash-front-tip">読み方と意味を頭の中でうかべてタップ！</div>
+
+          <div class="flash-back hidden" id="flash-back">
+            <div class="flash-read-row">
+              <strong class="flash-read" id="flash-read">ひまわり</strong>
+              <span class="flash-sub" id="flash-sub">日に向かう葵</span>
+            </div>
+            <p class="flash-mean" id="flash-mean">太陽の方をむいて咲く大きな黄色い花</p>
+            <p class="flash-example" id="flash-example">お日さまに向かって咲くから「向日葵」！</p>
+          </div>
+        </article>
+
+        <div class="flash-actions" id="flash-actions">
+          <button id="btn-flash-reveal" class="primary-btn" type="button">👀 答えをパッと見る（スペース）</button>
+          <div class="flash-judge-row hidden" id="flash-judge-row">
+            <button id="btn-flash-again" class="judge-btn again" type="button">🔁 もう一回<small>2問あとに再出題</small></button>
+            <button id="btn-flash-know" class="judge-btn know" type="button">⭕ 覚えた！<small>つぎへ進む</small></button>
+          </div>
+        </div>
+      </section>
+
+      <!-- 1人リザルト -->
+      <section id="solo-result-view" class="result-panel hidden">
+        <div class="result-head">
+          <div class="hanko-seal" id="solo-res-seal">極</div>
+          <div>
+            <h2 id="solo-res-title">スピードクリア！</h2>
+            <p id="solo-res-sub">平均 1.5秒/問 でサクサク回答！</p>
+          </div>
+        </div>
+        <div class="result-stats">
+          <div class="stat-box"><small>せいかい</small><strong id="solo-res-acc">10 / 10</strong></div>
+          <div class="stat-box"><small>最大コンボ</small><strong id="solo-res-combo">10</strong></div>
+          <div class="stat-box"><small>平均タイム</small><strong id="solo-res-time">1.4秒</strong></div>
+        </div>
+        <div class="recap-section">
+          <h3>きょう覚えた漢字（タップで読み上げ）</h3>
+          <div class="recap-list" id="solo-recap-list"></div>
+        </div>
+        <div class="result-actions">
+          <button id="btn-solo-again" class="primary-btn" type="button">⚡ もう1セット（10問）</button>
+          <button id="btn-solo-weak" class="secondary-btn hidden" type="button">🔁 間違えた問題だけ復習</button>
+          <button id="btn-solo-home" class="ghost-btn" type="button">ホームへもどる</button>
+        </div>
+      </section>
+    </main>
+
+    <!-- ================= 2人対面バトル・設定 ================= -->
+    <main id="screen-battle-setup" class="screen">
+      <section class="setup-card">
+        <div class="setup-header">
+          <span class="setup-ico" aria-hidden="true">⚔️</span>
+          <div>
+            <h2>2人対面・早押しバトル</h2>
+            <p>スマホ1台を机の真ん中に置いて、上下で向かい合って勝負！</p>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label>出題レベル</label>
+          <div class="chip-group" id="battle-level-chips"></div>
+        </div>
+
+        <div class="form-group">
+          <label>先取ポイント</label>
+          <div class="chip-group" id="battle-target-chips">
+            <button type="button" class="chip-opt" data-val="5">5点先取（サクッと）</button>
+            <button type="button" class="chip-opt active" data-val="7">7点先取（おすすめ）</button>
+            <button type="button" class="chip-opt" data-val="10">10点先取（白熱！）</button>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label>出題タイプ</label>
+          <div class="chip-group" id="battle-qtype-chips">
+            <button type="button" class="chip-opt active" data-val="both">読み＆意味</button>
+            <button type="button" class="chip-opt" data-val="read">読みだけ</button>
+            <button type="button" class="chip-opt" data-val="mean">意味だけ</button>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label>親子ハンデ（おとなの反応を少し遅らせて白熱勝負！）</label>
+          <div class="chip-group" id="battle-handicap-chips">
+            <button type="button" class="chip-opt active" data-val="none">ハンデなし</button>
+            <button type="button" class="chip-opt" data-val="p2">上（藍）に+0.8秒ハンデ</button>
+            <button type="button" class="chip-opt" data-val="p1">下（朱）に+0.8秒ハンデ</button>
+          </div>
+        </div>
+
+        <button id="btn-battle-start" class="primary-btn battle-go" type="button">⚔️ バトルスタート！</button>
+      </section>
+    </main>
+
+    <!-- ================= 2人対面バトル・本番 ================= -->
+    <main id="screen-battle" class="screen battle-screen">
+      <!-- プレイヤー2（上側・180度回転） -->
+      <section class="battle-half p2" id="battle-p2">
+        <div class="battle-hud">
+          <span class="team-badge p2">藍チーム</span>
+          <span class="battle-prompt" id="b-p2-prompt">よみかたは？</span>
+          <span class="battle-score" id="b-p2-score">0</span>
+        </div>
+        <div class="battle-kanji-wrap">
+          <div class="battle-kanji" id="b-p2-kanji">森</div>
+          <div class="battle-flash-msg hidden" id="b-p2-msg"></div>
+        </div>
+        <div class="battle-choices" id="b-p2-choices"></div>
+      </section>
+
+      <!-- 中央ブリッジ -->
+      <div class="battle-bridge">
+        <div class="bridge-main">
+          <button id="btn-battle-exit" class="bridge-exit" type="button" aria-label="バトル終了">✕</button>
+          <div class="bridge-score-pill">
+            <span class="bs-p2" id="bridge-p2">藍 0</span>
+            <span class="bs-sep" id="bridge-goal">7点先取</span>
+            <span class="bs-p1" id="bridge-p1">0 朱</span>
+          </div>
+          <button id="btn-battle-speak" class="bridge-exit" type="button" aria-label="読み上げ">🔊</button>
+        </div>
+        <div class="bridge-teach hidden" id="battle-teach"></div>
+      </div>
+
+      <!-- プレイヤー1（下側・正向き） -->
+      <section class="battle-half p1" id="battle-p1">
+        <div class="battle-hud">
+          <span class="team-badge p1">朱チーム</span>
+          <span class="battle-prompt" id="b-p1-prompt">よみかたは？</span>
+          <span class="battle-score" id="b-p1-score">0</span>
+        </div>
+        <div class="battle-kanji-wrap">
+          <div class="battle-kanji" id="b-p1-kanji">森</div>
+          <div class="battle-flash-msg hidden" id="b-p1-msg"></div>
+        </div>
+        <div class="battle-choices" id="b-p1-choices"></div>
+      </section>
+
+      <!-- バトル決着モーダル -->
+      <div class="modal-backdrop hidden" id="battle-result-modal">
+        <div class="modal-card">
+          <div class="hanko-seal big" id="battle-win-seal">勝</div>
+          <h2 id="battle-win-title">朱チームの勝利！</h2>
+          <p id="battle-win-score">朱 7 － 4 藍</p>
+          <div class="recap-section">
+            <h3>バトルに出た漢字をおさらい</h3>
+            <div class="recap-list" id="battle-recap-list"></div>
+          </div>
+          <div class="result-actions">
+            <button id="btn-battle-rematch" class="primary-btn" type="button">⚔️ もう一戦バトル！</button>
+            <button id="btn-battle-home" class="ghost-btn" type="button">ホームへもどる</button>
+          </div>
+        </div>
+      </div>
+    </main>
+
+    <!-- ================= 家族リレー協力・設定 ================= -->
+    <main id="screen-relay-setup" class="screen">
+      <section class="setup-card">
+        <div class="setup-header">
+          <span class="setup-ico" aria-hidden="true">🤝</span>
+          <div>
+            <h2>家族リレー協力</h2>
+            <p>1台のスマホを順番に回して、みんなで連続正解を目指そう！<br>1人ずつレベルを変えられるから、学年が違っても全員が主役！</p>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label>参加人数</label>
+          <div class="chip-group" id="relay-count-chips">
+            <button type="button" class="chip-opt" data-val="2">2人</button>
+            <button type="button" class="chip-opt active" data-val="3">3人</button>
+            <button type="button" class="chip-opt" data-val="4">4人</button>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label>メンバーと担当レベル</label>
+          <div class="relay-members" id="relay-members-list"></div>
+        </div>
+
+        <div class="form-group">
+          <label>1ターンの問題数</label>
+          <div class="chip-group" id="relay-burst-chips">
+            <button type="button" class="chip-opt" data-val="1">1問ずつ交代</button>
+            <button type="button" class="chip-opt active" data-val="2">2問ずつ交代</button>
+            <button type="button" class="chip-opt" data-val="3">3問ずつ交代</button>
+          </div>
+        </div>
+
+        <button id="btn-relay-start" class="primary-btn relay-go" type="button">🤝 家族リレー出発！</button>
+      </section>
+    </main>
+
+    <!-- ================= 家族リレー協力・本番 ================= -->
+    <main id="screen-relay" class="screen">
+      <div class="session-hud relay-hud">
+        <span class="hud-chip hearts" id="relay-hearts">❤️❤️❤️</span>
+        <span class="hud-chip combo" id="relay-combo">🔥 0連続</span>
+        <span class="hud-chip" id="relay-score">⭐ 0問</span>
+      </div>
+
+      <!-- バトンタッチ画面 -->
+      <section id="relay-handoff" class="handoff-card">
+        <div class="handoff-badge" id="relay-turn-num">第1走者</div>
+        <h2 class="handoff-name" id="relay-next-name">パパ のばん！</h2>
+        <p class="handoff-meta" id="relay-next-meta">レベル：難読・おもしろ｜2問チャレンジ</p>
+        <p class="handoff-cheer" id="relay-cheer">スマホをわたしたらボタンを押してね！</p>
+        <button id="btn-relay-go" class="primary-btn relay-go" type="button">▶ スタート！</button>
+      </section>
+
+      <!-- リレー出題画面 -->
+      <section id="relay-play" class="solo-stage hidden">
+        <div class="relay-runner-bar">
+          <strong id="relay-cur-name">パパ</strong>
+          <span id="relay-turn-left">のこり 2問</span>
+        </div>
+
+        <article class="karuta-card">
+          <div class="card-meta">
+            <span class="cat-tag" id="relay-cat-tag">✨ 難読</span>
+            <span class="prompt-tag" id="relay-prompt-tag">よみかたは？</span>
+            <button type="button" class="speak-mini" id="btn-relay-speak" aria-label="読み上げる">🔊</button>
+          </div>
+          <div class="kanji-hero" id="relay-kanji">向日葵</div>
+          <div class="answer-ribbon hidden" id="relay-ribbon">
+            <div class="ribbon-head">
+              <span class="ribbon-judge" id="relay-judge">◎ 正解！</span>
+              <strong class="ribbon-read" id="relay-ans-read">ひまわり</strong>
+              <span class="ribbon-sub" id="relay-ans-sub"></span>
+            </div>
+            <p class="ribbon-mean" id="relay-ans-mean"></p>
+            <p class="ribbon-hint" id="relay-ans-hint"></p>
+          </div>
+        </article>
+
+        <div class="choices-grid" id="relay-choices"></div>
+        <button id="btn-relay-next" class="primary-btn hidden" type="button">つぎへ ▶</button>
+      </section>
+
+      <!-- リレー結果画面 -->
+      <section id="relay-result" class="result-panel hidden">
+        <div class="result-head">
+          <div class="hanko-seal" id="relay-res-seal">絆</div>
+          <div>
+            <h2 id="relay-res-title">なかよし漢字ファミリー！</h2>
+            <p id="relay-res-sub">みんなで力を合わせてクリア！</p>
+          </div>
+        </div>
+        <div class="result-stats">
+          <div class="stat-box"><small>合計せいかい</small><strong id="relay-res-score">0問</strong></div>
+          <div class="stat-box"><small>最高連続</small><strong id="relay-res-combo">0連続</strong></div>
+          <div class="stat-box"><small>家族ベスト</small><strong id="relay-res-best">0問</strong></div>
+        </div>
+        <div class="recap-section">
+          <h3>メンバーのがんばり</h3>
+          <div class="relay-contrib-list" id="relay-contrib-list"></div>
+        </div>
+        <div class="recap-section">
+          <h3>みんなで出会った漢字</h3>
+          <div class="recap-list" id="relay-recap-list"></div>
+        </div>
+        <div class="result-actions">
+          <button id="btn-relay-again" class="primary-btn relay-go" type="button">🤝 もう一回リレー！</button>
+          <button id="btn-relay-home" class="ghost-btn" type="button">ホームへもどる</button>
+        </div>
+      </section>
+    </main>
+
+    <!-- ================= 漢字マスター帳（図鑑） ================= -->
+    <main id="screen-zukan" class="screen">
+      <section class="zukan-header">
+        <div class="zukan-title-row">
+          <h2>📖 漢字マスター帳</h2>
+          <span class="zukan-count" id="zukan-count">0 / 225 習得</span>
+        </div>
+        <input id="zukan-search" class="search-input" type="search" placeholder="漢字・よみ・意味でさがす（例：ひまわり、花）" autocomplete="off" />
+        <div class="zukan-filters">
+          <div class="level-strip compact" id="zukan-level-strip"></div>
+          <div class="qtype-pills" id="zukan-status-pills">
+            <button type="button" class="pill-btn active" data-st="all">すべて</button>
+            <button type="button" class="pill-btn" data-st="master">⭕ 習得</button>
+            <button type="button" class="pill-btn" data-st="weak">🔥 苦手</button>
+            <button type="button" class="pill-btn" data-st="new">未挑戦</button>
+          </div>
+        </div>
+      </section>
+      <div class="zukan-grid" id="zukan-grid"></div>
+    </main>
+
+    <!-- 漢字詳細モーダル -->
+    <div class="modal-backdrop hidden" id="kanji-detail-modal">
+      <div class="modal-card detail-card">
+        <button id="btn-detail-close" class="modal-close" type="button" aria-label="とじる">✕</button>
+        <div class="detail-cat" id="detail-cat">🌱 小1〜2</div>
+        <div class="detail-kanji" id="detail-kanji">森</div>
+        <div class="detail-read-row">
+          <strong id="detail-read">もり</strong>
+          <span id="detail-sub">シン・もり</span>
+        </div>
+        <p class="detail-mean" id="detail-mean">木がたくさんしげった場所</p>
+        <p class="detail-hint" id="detail-hint">「木」が3つ集まると大きな森になるよ！</p>
+        <div class="detail-stats" id="detail-stats"></div>
+        <button id="btn-detail-speak" class="primary-btn" type="button">🔊 読み方をきく</button>
+      </div>
+    </div>
+
+    <!-- トースト -->
+    <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  </div>
+
+  <script src="kanji_data.js?v=1"></script>
+  <script src="sound.js?v=1"></script>
+  <script src="app.js?v=1"></script>
+</body>
+</html>
