@@ -1,18 +1,33 @@
 <!DOCTYPE html>
-<html lang="ja">
+<html lang="ja" class="kf-booting">
 <head>
   <meta charset="UTF-8" />
+  <meta name="referrer" content="no-referrer" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; connect-src 'self' https://antflow.hiroshi-artcast.workers.dev; font-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <title>カンジフロー｜漢字の読みと意味を家族で高速マスター</title>
-  <meta name="description" content="見て・押して・めくるだけ！漢字の読み方と意味を高速で覚えられ、2人対面早押しバトルや家族リレー協力でみんな一緒に楽しめる無料Webアプリ。" />
+  <meta name="description" content="見て・押して・めくるだけ！全9レベル・465語の漢字の読み方と意味を高速で覚えられ、2人対面早押しバトルや家族リレー協力でみんな一緒に楽しめる無料Webアプリ。" />
   <meta name="theme-color" content="#faf6ef" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <meta name="apple-mobile-web-app-title" content="カンジフロー" />
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="カンジフロー" />
+  <meta property="og:title" content="カンジフロー｜漢字の読みと意味を家族で高速マスター" />
+  <meta property="og:description" content="見て・押して・めくるだけ！全9レベル・465語の漢字の読み方と意味を1人でも家族でも高速マスターできる無料ブラウザ学習アプリ。" />
+  <meta property="og:url" content="https://hirocast.github.io/kanji-flow/" />
+  <meta property="og:image" content="https://hirocast.github.io/kanji-flow/ogp.png" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="カンジフロー｜漢字の読みと意味を家族で高速マスター" />
+  <meta name="twitter:description" content="見て・押して・めくるだけ！全9レベル・465語の漢字の読み方と意味を1人でも家族でも高速マスターできる無料ブラウザ学習アプリ。" />
+  <meta name="twitter:image" content="https://hirocast.github.io/kanji-flow/ogp.png" />
   <link rel="manifest" href="manifest.json" />
+  <link rel="icon" type="image/png" sizes="64x64" href="favicon.png" />
   <link rel="icon" type="image/svg+xml" href="icon.svg" />
-  <link rel="apple-touch-icon" href="apple-touch-icon.png" />
-  <link rel="stylesheet" href="style.css?v=5" />
+  <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png" />
+  <link rel="stylesheet" href="style.css?v=20261129a" />
 </head>
 <body>
   <div id="app">
@@ -29,6 +44,7 @@
         <button id="btn-toggle-speech" class="icon-btn active" type="button" aria-label="音声読み上げ" title="読み上げ ON/OFF">🗣️</button>
         <button id="btn-toggle-sfx" class="icon-btn active" type="button" aria-label="効果音" title="効果音 ON/OFF">🔊</button>
         <button id="btn-open-zukan" class="icon-btn" type="button" aria-label="漢字図鑑" title="漢字マスター帳">📖</button>
+        <button id="btn-open-settings" class="icon-btn has-dot" type="button" aria-label="設定・バックアップ" title="設定・クラウド保存・引継ぎ">⚙️<i class="dot-badge" id="settings-dot"></i></button>
       </div>
     </header>
 
@@ -52,6 +68,19 @@
           <span id="home-best-combo">🔥 最高コンボ 0</span>
           <span id="home-family-best">🤝 家族ベスト 0問</span>
         </div>
+      </section>
+
+      <!-- 連続学習ストリーク & デイリーミニ目標 -->
+      <section class="daily-card" id="home-daily-card" aria-label="連続学習と今日のミニ目標">
+        <div class="daily-head">
+          <div class="streak-badge" id="home-streak-badge">
+            <span class="streak-fire" aria-hidden="true">🔥</span>
+            <span>連続学習 <strong id="home-streak-days">0</strong>日</span>
+            <small id="home-streak-best">（最高 0日）</small>
+          </div>
+          <span class="daily-pill" id="home-daily-done-pill">今日 0 / 3 達成</span>
+        </div>
+        <div class="daily-goals" id="home-daily-goals"></div>
       </section>
 
       <section class="section-block">
@@ -108,7 +137,14 @@
       <div class="home-footer-actions">
         <button id="btn-weak-drill" class="sub-action weak hidden" type="button">🔥 苦手な漢字だけ特訓（<span id="weak-count">0</span>問）</button>
         <button id="btn-home-zukan" class="sub-action" type="button">📖 漢字マスター帳をみる（全465語）</button>
+        <div class="home-util-row">
+          <button id="btn-home-cloud" class="util-chip" type="button">☁️ クラウド保存・引継ぎ</button>
+          <button id="btn-home-a2hs" class="util-chip" type="button">📲 ホーム画面に追加</button>
+        </div>
       </div>
+
+      <!-- アプリ内アップデート検知＆更新履歴 -->
+      <section id="home-update-box" class="update-box" aria-live="polite"></section>
     </main>
 
     <!-- ================= 1人・高速暗記 / 意味クイズ画面 ================= -->
@@ -521,8 +557,11 @@
     <div id="toast" class="toast" role="status" aria-live="polite"></div>
   </div>
 
-  <script src="kanji_data.js?v=6"></script>
-  <script src="sound.js?v=3"></script>
-  <script src="app.js?v=5"></script>
+  <script src="boot.js?v=20261129a"></script>
+  <script src="kanji_data.js?v=20261129a"></script>
+  <script src="sound.js?v=20261129a"></script>
+  <script src="app.js?v=20261129a"></script>
+  <script src="infra.js?v=20261129a"></script>
+  <script src="boot_check.js?v=20261129a"></script>
 </body>
 </html>

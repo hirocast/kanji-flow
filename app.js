@@ -39,11 +39,25 @@
     { name: 'こども2', level: 'g34' }
   ];
 
+  function localDateKey(offsetDays) {
+    const d = new Date();
+    if (offsetDays) d.setDate(d.getDate() + offsetDays);
+    const y = d.getFullYear();
+    const m = String(d.getMonth() + 1).padStart(2, '0');
+    const day = String(d.getDate()).padStart(2, '0');
+    return y + '-' + m + '-' + day;
+  }
+
+  function freshDaily(dateStr) {
+    return { date: dateStr || localDateKey(0), answered: 0, correct: 0, weakCleared: 0, setsDone: 0, rewarded: [] };
+  }
+
   function loadState() {
     try {
       const raw = localStorage.getItem(STORAGE_KEY);
       if (raw) {
         const d = JSON.parse(raw);
+        const dailyRaw = d.daily && typeof d.daily === 'object' ? d.daily : null;
         return {
           level: d.level || 'g12',
           sfx: d.sfx !== false,
@@ -56,7 +70,20 @@
           relayBurst: Number(d.relayBurst) || 2,
           relayMembers: Array.isArray(d.relayMembers) && d.relayMembers.length >= 2
             ? d.relayMembers
-            : DEFAULT_MEMBERS.map(m => Object.assign({}, m))
+            : DEFAULT_MEMBERS.map(m => Object.assign({}, m)),
+          streak: Math.max(0, Number(d.streak) || 0),
+          bestStreak: Math.max(0, Number(d.bestStreak) || 0),
+          lastStudyDate: typeof d.lastStudyDate === 'string' ? d.lastStudyDate : '',
+          daily: dailyRaw
+            ? {
+                date: String(dailyRaw.date || ''),
+                answered: Math.max(0, Number(dailyRaw.answered) || 0),
+                correct: Math.max(0, Number(dailyRaw.correct) || 0),
+                weakCleared: Math.max(0, Number(dailyRaw.weakCleared) || 0),
+                setsDone: Math.max(0, Number(dailyRaw.setsDone) || 0),
+                rewarded: Array.isArray(dailyRaw.rewarded) ? dailyRaw.rewarded.slice(0, 10) : []
+              }
+            : freshDaily()
         };
       }
     } catch (e) {}
@@ -70,7 +97,11 @@
       progress: {},
       relayCount: 3,
       relayBurst: 2,
-      relayMembers: DEFAULT_MEMBERS.map(m => Object.assign({}, m))
+      relayMembers: DEFAULT_MEMBERS.map(m => Object.assign({}, m)),
+      streak: 0,
+      bestStreak: 0,
+      lastStudyDate: '',
+      daily: freshDaily()
     };
   }
 
@@ -82,6 +113,72 @@
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
     } catch (e) {}
+    if (typeof window.KF_onSavePersist === 'function') {
+      try { window.KF_onSavePersist(); } catch (e) {}
+    }
+  }
+
+  function ensureTodayDaily() {
+    const today = localDateKey(0);
+    if (!state.daily || state.daily.date !== today) {
+      state.daily = freshDaily(today);
+    }
+    return state.daily;
+  }
+
+  function getActiveStreak() {
+    const today = localDateKey(0);
+    const yest = localDateKey(-1);
+    if (state.lastStudyDate === today || state.lastStudyDate === yest) {
+      return state.streak || 0;
+    }
+    return 0;
+  }
+
+  function getDailyGoals() {
+    const d = ensureTodayDaily();
+    const hasWeak = getWeakItems().length > 0 || d.weakCleared > 0;
+    return [
+      { id: 'ans10', icon: '⚡', label: '今日10問チャレンジ', cur: Math.min(10, d.answered), target: 10 },
+      { id: 'ok5', icon: '◎', label: '5問せいかいしよう', cur: Math.min(5, d.correct), target: 5 },
+      hasWeak
+        ? { id: 'weak1', icon: '🔥', label: '苦手漢字を1問克服', cur: Math.min(1, d.weakCleared), target: 1 }
+        : { id: 'set1', icon: '🏁', label: '1セット完走しよう', cur: Math.min(1, d.setsDone), target: 1 }
+    ];
+  }
+
+  function touchStreakAndDaily(opts) {
+    const o = opts || {};
+    const today = localDateKey(0);
+    const yest = localDateKey(-1);
+    const d = ensureTodayDaily();
+
+    if (state.lastStudyDate !== today) {
+      if (state.lastStudyDate === yest) {
+        state.streak = (state.streak || 0) + 1;
+      } else {
+        state.streak = 1;
+      }
+      state.lastStudyDate = today;
+      if (state.streak > state.bestStreak) state.bestStreak = state.streak;
+    }
+
+    if (o.answered) d.answered++;
+    if (o.correct) d.correct++;
+    if (o.weakCleared) d.weakCleared++;
+    if (o.setDone) d.setsDone++;
+
+    const goals = getDailyGoals();
+    let newlyDone = null;
+    for (const g of goals) {
+      if (g.cur >= g.target && d.rewarded.indexOf(g.id) < 0) {
+        d.rewarded.push(g.id);
+        newlyDone = g;
+      }
+    }
+    if (newlyDone) {
+      showToast('🎯 デイリー目標達成！「' + newlyDone.label + '」');
+    }
   }
 
   // 漢字ごとの習熟度 record: { m: 0..3 (3=極習得), ok: n, ng: n, weak: bool }
@@ -92,6 +189,7 @@
 
   function recordResult(id, isCorrect) {
     const rec = getRec(id);
+    const wasWeak = !!rec.weak;
     if (isCorrect) {
       rec.ok++;
       rec.m = Math.min(3, rec.m + 1);
@@ -101,6 +199,8 @@
       rec.m = Math.max(0, rec.m - 1);
       rec.weak = true;
     }
+    const weakCleared = wasWeak && !rec.weak;
+    touchStreakAndDaily({ answered: true, correct: !!isCorrect, weakCleared });
     saveState();
     return rec;
   }
@@ -110,6 +210,15 @@
     for (const it of ITEMS) {
       const r = state.progress[it.id];
       if (r && r.m >= 2) n++;
+    }
+    return n;
+  }
+
+  function countTotalAnswered() {
+    let n = 0;
+    for (const k of Object.keys(state.progress)) {
+      const r = state.progress[k];
+      if (r) n += (Number(r.ok) || 0) + (Number(r.ng) || 0);
     }
     return n;
   }
@@ -129,15 +238,20 @@
     el.textContent = msg;
     el.classList.add('show');
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => el.classList.remove('show'), 2200);
+    toastTimer = setTimeout(() => el.classList.remove('show'), 2400);
   }
 
   // ================= 画面遷移 =================
   let currentScreen = 'home';
+  const screenTrail = ['home'];
 
   function showScreen(name) {
     clearTimers();
     currentScreen = name;
+    if (screenTrail[screenTrail.length - 1] !== name) {
+      screenTrail.push(name);
+      if (screenTrail.length > 8) screenTrail.shift();
+    }
     $$('.screen').forEach(s => s.classList.remove('active'));
     const target = $('#screen-' + name);
     if (target) target.classList.add('active');
@@ -197,6 +311,35 @@
   }
 
   // ================= ホーム画面 =================
+  function renderDailyCard() {
+    const goals = getDailyGoals();
+    const doneCnt = goals.filter(g => g.cur >= g.target).length;
+    const activeStreak = getActiveStreak();
+    const daysEl = $('#home-streak-days');
+    const bestEl = $('#home-streak-best');
+    const pillEl = $('#home-daily-done-pill');
+    const listEl = $('#home-daily-goals');
+    if (daysEl) daysEl.textContent = String(activeStreak);
+    if (bestEl) bestEl.textContent = '（最高 ' + Math.max(state.bestStreak || 0, activeStreak) + '日）';
+    if (pillEl) {
+      pillEl.textContent = doneCnt === goals.length ? '🎉 今日の目標コンプリート！' : ('今日 ' + doneCnt + ' / ' + goals.length + ' 達成');
+      pillEl.classList.toggle('all-done', doneCnt === goals.length);
+    }
+    if (listEl) {
+      listEl.innerHTML = goals.map(g => {
+        const pct = Math.min(100, Math.round((g.cur / g.target) * 100));
+        const done = g.cur >= g.target;
+        return '<div class="daily-goal' + (done ? ' done' : '') + '">' +
+          '<div class="dg-top">' +
+            '<span class="dg-label">' + (done ? '✅' : g.icon) + ' ' + esc(g.label) + '</span>' +
+            '<span class="dg-num">' + g.cur + ' / ' + g.target + '</span>' +
+          '</div>' +
+          '<div class="dg-bar"><i style="width:' + pct + '%"></i></div>' +
+        '</div>';
+      }).join('');
+    }
+  }
+
   function renderHome() {
     const mastered = countMastered();
     const total = ITEMS.length;
@@ -206,6 +349,8 @@
     $('#home-best-combo').textContent = '🔥 最高コンボ ' + state.bestCombo;
     $('#home-family-best').textContent = '🤝 家族ベスト ' + state.familyBestScore + '問';
     $('#btn-home-zukan').textContent = '📖 漢字マスター帳をみる（全' + total + '語）';
+
+    renderDailyCard();
 
     const strip = $('#home-level-strip');
     strip.innerHTML = LEVELS.map(lv => (
@@ -247,6 +392,7 @@
     flipElapsed: 0,
     totalMs: 0,
     ansCount: 0,
+    lastChoices: [],
     autoTimer: null
   };
 
@@ -270,14 +416,20 @@
   function startSolo(opts) {
     const o = opts || {};
     solo.mode = o.mode === 'mean' ? 'mean' : 'read';
-    if (solo.mode === 'mean') solo.style = 'quiz';
+    if (o.style === 'flash' && solo.mode === 'read') solo.style = 'flash';
+    else if (o.style === 'quiz' || solo.mode === 'mean') solo.style = 'quiz';
     solo.weakOnly = !!o.weakOnly;
-    const customPool = o.customPool || (solo.weakOnly ? getWeakItems() : null);
-    if (customPool && customPool.length === 0) {
-      showToast('苦手な漢字はありません！');
-      return;
+    let deck;
+    if (Array.isArray(o.exactDeck) && o.exactDeck.length > 0) {
+      deck = o.exactDeck.slice();
+    } else {
+      const customPool = o.customPool || (solo.weakOnly ? getWeakItems() : null);
+      if (customPool && customPool.length === 0) {
+        showToast('苦手な漢字はありません！');
+        return;
+      }
+      deck = pickSmartDeck(state.level, 10, customPool);
     }
-    const deck = pickSmartDeck(state.level, 10, customPool);
     solo.queue = deck.map(item => ({
       item,
       qType: solo.mode,
@@ -382,6 +534,7 @@
     $('#btn-solo-next').classList.add('hidden');
 
     const choices = buildChoices(it, qType, 4);
+    solo.lastChoices = choices.map(c => c.text);
     const grid = $('#solo-choices');
     grid.classList.remove('hidden');
     grid.classList.toggle('mean-layout', qType === 'mean');
@@ -539,10 +692,15 @@
     solo.autoTimer = setTimeout(nextSoloCard, 170);
   }
 
-  function showSoloResult() {
+  function showSoloResult(isPreview) {
     $('#solo-quiz-view').classList.add('hidden');
     $('#solo-flash-view').classList.add('hidden');
     $('#solo-result-view').classList.remove('hidden');
+
+    if (!isPreview) {
+      touchStreakAndDaily({ setDone: true });
+      saveState();
+    }
 
     const accRate = solo.totalBase > 0 ? solo.correctFirst / solo.totalBase : 1;
     const avgSec = solo.ansCount > 0 ? (solo.totalMs / solo.ansCount / 1000).toFixed(1) : '0.0';
@@ -661,6 +819,7 @@
 
     const promptTxt = qType === 'mean' ? 'いみは どれ？' : 'よみかたは？';
     const choices = buildChoices(item, qType, 4);
+    battle.lastChoices = choices.map(c => c.text);
 
     ['p1', 'p2'].forEach(side => {
       $('#b-' + side + '-prompt').textContent = promptTxt;
@@ -961,6 +1120,7 @@
     $('#btn-relay-next').classList.add('hidden');
 
     const choices = buildChoices(item, qType, 4);
+    relay.lastChoices = choices.map(c => c.text);
     const grid = $('#relay-choices');
     grid.classList.remove('hidden');
     grid.classList.toggle('mean-layout', qType === 'mean');
@@ -1035,6 +1195,7 @@
     if (relay.maxCombo > state.familyBestCombo) {
       state.familyBestCombo = relay.maxCombo;
     }
+    touchStreakAndDaily({ setDone: true });
     saveState();
 
     let seal = '絆', title = 'なかよし漢字ファミリー！';
@@ -1381,6 +1542,7 @@
 
   // キーボードショートカット（PC・iPadキーボードでさらに高速暗記！）
   document.addEventListener('keydown', e => {
+    if (e.target && /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
     if (currentScreen !== 'solo') return;
     if (!$('#solo-result-view').classList.contains('hidden')) return;
     if (solo.style === 'quiz') {
@@ -1405,7 +1567,178 @@
     }
   });
 
+  // ================= 外部インフラ・開発バー連携ブリッジ =================
+  const SCREEN_LABELS = {
+    home: '🏠 ホーム画面',
+    solo: '⚡ 1人学習画面',
+    'battle-setup': '⚔️ バトル設定',
+    battle: '⚔️ 2人対面バトル中',
+    'relay-setup': '🤝 家族リレー設定',
+    relay: '🤝 家族リレー中',
+    zukan: '📖 漢字マスター帳'
+  };
+
+  function getDiagnosticSnapshot() {
+    const lv = levelMeta(state.level);
+    let screenLabel = SCREEN_LABELS[currentScreen] || currentScreen;
+    let question = '';
+    let stage = 'レベル:' + lv.id + '(' + lv.short + ')';
+    let currentKanjiItem = null;
+
+    const detailOpen = !$('#kanji-detail-modal').classList.contains('hidden');
+    if (detailOpen && zukan.activeItem) {
+      const it = zukan.activeItem;
+      currentKanjiItem = it;
+      screenLabel = '📖 漢字詳細モーダル';
+      question = it.id + ' 「' + it.k + '」(' + it.r + ') / Lv:' + it.cat;
+    } else if (currentScreen === 'solo') {
+      const inResult = !$('#solo-result-view').classList.contains('hidden');
+      screenLabel = inResult
+        ? '🏆 1人リザルト画面'
+        : (solo.mode === 'mean' ? '📘 1人・意味クイズ' : (solo.style === 'flash' ? '🃏 1人・フラッシュめくり' : '⚡ 1人・読み4択'));
+      stage = 'mode:' + solo.mode + '/' + solo.style + ' lv:' + state.level +
+        (solo.weakOnly ? '(苦手特訓)' : '') + ' ' + solo.doneCount + '/' + solo.totalBase + ' combo:' + solo.combo;
+      if (!inResult && solo.current && solo.current.item) {
+        const it = solo.current.item;
+        currentKanjiItem = it;
+        const ch = solo.style === 'quiz' && Array.isArray(solo.lastChoices) && solo.lastChoices.length
+          ? ' 選択肢:[' + solo.lastChoices.join(' / ') + ']'
+          : '';
+        const st = solo.style === 'flash' ? (solo.flipped ? '表裏:裏' : '表裏:表') : (solo.answered ? '解答済' : '回答待ち');
+        question = it.id + ' 「' + it.k + '」(' + it.r + ') Lv:' + it.cat + ' ' + st + ch;
+      }
+    } else if (currentScreen === 'battle') {
+      stage = 'mode:' + battle.qtype + ' lv:' + battle.level + ' 朱' + battle.p1Score + '-藍' + battle.p2Score + ' (目標' + battle.target + ')';
+      if (battle.current && battle.current.item) {
+        const it = battle.current.item;
+        currentKanjiItem = it;
+        const ch = Array.isArray(battle.lastChoices) && battle.lastChoices.length
+          ? ' 選択肢:[' + battle.lastChoices.join(' / ') + ']'
+          : '';
+        question = it.id + ' 「' + it.k + '」(' + it.r + ') Lv:' + it.cat + (battle.roundOver ? ' 決着済' : ' 対戦中') + ch;
+      }
+    } else if (currentScreen === 'relay') {
+      const runner = relay.members[relay.runnerIdx];
+      stage = 'mode:' + relay.qtype + ' score:' + relay.score + ' hearts:' + relay.hearts +
+        (runner ? (' 走者:' + runner.level) : '');
+      if (relay.current && relay.current.item && !$('#relay-play').classList.contains('hidden')) {
+        const it = relay.current.item;
+        currentKanjiItem = it;
+        const ch = Array.isArray(relay.lastChoices) && relay.lastChoices.length
+          ? ' 選択肢:[' + relay.lastChoices.join(' / ') + ']'
+          : '';
+        question = it.id + ' 「' + it.k + '」(' + it.r + ') Lv:' + it.cat + (relay.answered ? ' 解答済' : ' 回答待ち') + ch;
+      }
+    } else if (currentScreen === 'zukan') {
+      stage = 'filter:' + zukan.level + '/' + zukan.status + (zukan.query ? (' q:' + zukan.query.slice(0, 12)) : '');
+    }
+
+    return {
+      screen: currentScreen,
+      screenLabel,
+      level: state.level,
+      levelLabel: lv.badge + ' ' + lv.short,
+      question,
+      currentKanjiItem,
+      stage,
+      trail: screenTrail.join(' → '),
+      audio: 'SE:' + (state.sfx ? 'ON' : 'OFF') + ' / 読み上げ:' + (state.speech ? 'ON' : 'OFF') +
+        ' / AudioCtx:' + (typeof Sound.getCtxState === 'function' ? Sound.getCtxState() : 'unknown')
+    };
+  }
+
+  function devJumpToKanji(query, mode) {
+    const q = String(query || '').trim();
+    if (!q) return null;
+    let target = BY_ID[q.toLowerCase()];
+    if (!target && /^\d+$/.test(q)) {
+      target = BY_ID['k' + String(Number(q)).padStart(3, '0')];
+    }
+    if (!target) {
+      target = ITEMS.find(it => it.k === q) || ITEMS.find(it => it.k.includes(q) || it.r === q);
+    }
+    if (!target) {
+      showToast('該当する漢字が見つかりません: ' + q);
+      return null;
+    }
+    const idx = ITEMS.indexOf(target);
+    const deck = [];
+    for (let i = 0; i < 10 && i < ITEMS.length; i++) {
+      deck.push(ITEMS[(idx + i) % ITEMS.length]);
+    }
+    startSolo({ mode: mode === 'mean' ? 'mean' : 'read', style: 'quiz', exactDeck: deck });
+    showToast('🛠️ ' + target.id + '「' + target.k + '」へジャンプしました');
+    return target;
+  }
+
+  function devPreviewResult() {
+    const sample = ITEMS.slice(0, 10).map((it, i) => ({ item: it, missed: i === 2 || i === 7 }));
+    solo.mode = 'read';
+    solo.style = 'quiz';
+    solo.totalBase = sample.length;
+    solo.doneCount = sample.length;
+    solo.correctFirst = 8;
+    solo.maxCombo = 5;
+    solo.totalMs = 14200;
+    solo.ansCount = 10;
+    solo.recap = sample;
+    solo.queue = [];
+    solo.current = null;
+    showScreen('solo');
+    syncSoloToolbar();
+    updateSoloHud();
+    showSoloResult(true);
+    showToast('🛠️ リザルト画面をプレビュー中');
+  }
+
+  window.KF_APP = {
+    STORAGE_KEY,
+    getState: () => state,
+    saveState,
+    getSummary: () => ({
+      mastered: countMastered(),
+      total: ITEMS.length,
+      answered: countTotalAnswered(),
+      bestCombo: state.bestCombo,
+      familyBestScore: state.familyBestScore,
+      streak: getActiveStreak(),
+      bestStreak: Math.max(state.bestStreak || 0, getActiveStreak()),
+      weakCount: getWeakItems().length,
+      level: state.level
+    }),
+    getDiagnosticSnapshot,
+    showToast,
+    showScreen,
+    renderHome,
+    renderAudioButtons,
+    openKanjiDetail,
+    devJumpToKanji,
+    devPreviewResult,
+    setAudio(sfx, speech) {
+      state.sfx = !!sfx;
+      state.speech = !!speech;
+      Sound.setSfx(state.sfx);
+      Sound.setSpeech(state.speech);
+      saveState();
+      renderAudioButtons();
+    },
+    resetProgress() {
+      state.progress = {};
+      state.bestCombo = 0;
+      state.familyBestScore = 0;
+      state.familyBestCombo = 0;
+      state.streak = 0;
+      state.bestStreak = 0;
+      state.lastStudyDate = '';
+      state.daily = freshDaily();
+      saveState();
+      renderHome();
+      showToast('学習記録をリセットしました');
+    }
+  };
+
   // 初期化
   renderAudioButtons();
   renderHome();
+  if (window.KF_LOADED) window.KF_LOADED.push('app.js');
 })();

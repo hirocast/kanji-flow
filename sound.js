@@ -94,6 +94,11 @@
       });
     },
 
+    // 診断用：AudioContext の状態
+    getCtxState() {
+      return ctx ? ctx.state : '未起動';
+    },
+
     // 日本語音声読み上げ（読み方を耳からも高速インプット！）
     speak(text) {
       if (!speechOn || !text || !global.speechSynthesis) return;
@@ -110,4 +115,5 @@
   };
 
   global.Sound = Sound;
+  if (global.KF_LOADED) global.KF_LOADED.push('sound.js');
 })(window);

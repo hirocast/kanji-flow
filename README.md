@@ -18,3 +18,26 @@
 4. **📖 漢字マスター帳（全465語収録）**
    - 小1〜2・小3〜4・小5〜6・難関中学受験・中学/標準・難関高校受験・難関大学受験・大人の教養・難読/おもしろの9レベルを収録
    - 習得度・苦手フィルター・検索・音声読み上げ対応
+5. **☁️ 登録不要の自動クラウドバックアップ＆引継ぎ・デイリー目標**
+   - 端末ストレージ + IndexedDB + Cloudflare Worker KV の3重保護（誤上書き防止コンフリクト検知つき）
+   - ワンタイム引継ぎコード（24時間有効）＆ iPhone「ホーム画面に追加（PWA化）」ガイド
+   - 連続学習日数（ストリーク）＆デイリーミニ目標、アプリ内アップデート検知＆更新履歴
+
+## 運用・開発ガイド
+
+- **データ・構文・バージョン整合の自動検証**:
+  ```bash
+  node scripts/verify_kanji.mjs
+  ```
+  （GitHub Actions `.github/workflows/verify-kanji.yml` でも push/PR 時に自動実行されます）
+- **ユーザー報告・不具合（添付スクショ・自動診断）の確認**:
+  ```bash
+  gh issue list --repo hirocast/antflow-feedback --label kanji-flow --state open --limit 50
+  gh issue view <番号> --repo hirocast/antflow-feedback
+  node scripts/extract_feedback_img.mjs <番号>
+  ```
+- **開発者専用デバッグバー**:
+  URL に `?dev=1` を付けて開く（または「⚙️ 設定」から ON）と、ID/漢字ジャンプ・リザルト画面プレビュー・全465語誤読選択肢一覧チェックが使えます（`?dev=0` で OFF）。
+- **更新リリース手順**:
+  `version.json`（`version` / `date` / `headline` / `notes` / `history` 先頭）、`boot.js` の `window.KF_APP_VER`、`index.html` の `?v=...` を同一バージョンに揃えて `main` に push してください。
+
