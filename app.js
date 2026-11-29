@@ -228,7 +228,7 @@
 
   // ================= 1人・読み高速暗記 / 意味クイズ（別モード） =================
   const solo = {
-    mode: 'read',       // 'read'（読み特化・意味常時表示） | 'mean'（意味4択・別モード）
+    mode: 'read',       // 'read'（読み問題・解答後に意味と例文を表示） | 'mean'（意味4択・別モード）
     style: 'quiz',      // 'quiz' | 'flash'（読みモード専用）
     weakOnly: false,
     queue: [],          // [{ item, qType, isRetry }]
@@ -243,6 +243,7 @@
     answered: false,
     flipped: false,
     qStartAt: 0,
+    flipElapsed: 0,
     totalMs: 0,
     ansCount: 0,
     autoTimer: null
@@ -305,7 +306,10 @@
 
   function updateSoloHud() {
     const retryLeft = solo.queue.filter(q => q.isRetry).length + (solo.current && solo.current.isRetry ? 1 : 0);
-    $('#solo-progress').textContent = Math.min(solo.doneCount + 1, solo.totalBase) + ' / ' + solo.totalBase;
+    const curNum = (solo.answered && solo.current && !solo.current.isRetry)
+      ? solo.doneCount
+      : Math.min(solo.doneCount + 1, solo.totalBase);
+    $('#solo-progress').textContent = Math.max(1, curNum) + ' / ' + solo.totalBase;
     $('#solo-combo').textContent = '🔥 ' + solo.combo;
     const rc = $('#solo-retry-chip');
     if (retryLeft > 0) {
@@ -339,6 +343,7 @@
     solo.current = solo.queue.shift();
     solo.answered = false;
     solo.flipped = false;
+    solo.flipElapsed = 0;
     solo.qStartAt = performance.now();
     updateSoloHud();
 
@@ -369,15 +374,6 @@
     const kEl = $('#solo-kanji');
     kEl.textContent = it.k;
     kEl.classList.toggle('long-word', it.k.length >= 3);
-
-    // 読みモードでは意味を常に表示（意味クイズモードでは非表示）
-    const meanWrap = $('#solo-meaning-always');
-    if (qType === 'read') {
-      meanWrap.classList.remove('hidden');
-      $('#solo-meaning-text').textContent = it.m;
-    } else {
-      meanWrap.classList.add('hidden');
-    }
 
     renderMasteryDots($('#solo-mastery-dots'), getRec(it.id));
 
@@ -446,36 +442,25 @@
       solo.recap.push({ item: it, missed: !isOk });
     }
 
-    // 回答直後の高速インプット帯を表示（読みモードは意味を常時表示済みなので重複を出さない）
+    // 解答画面に意味と例文をゆっくり見られるよう表示
     const rib = $('#solo-ribbon');
     rib.classList.remove('hidden', 'is-wrong');
     if (!isOk) rib.classList.add('is-wrong');
     $('#solo-judge').textContent = isOk ? '◎ せいかい！' : '✕ おしい！（あとでもう1回！）';
     $('#solo-ans-read').textContent = it.r;
     $('#solo-ans-sub').textContent = it.sub;
-    const ansMean = $('#solo-ans-mean');
-    if (cur.activeQType === 'mean') {
-      ansMean.classList.remove('hidden');
-      ansMean.textContent = it.m;
-    } else {
-      ansMean.classList.add('hidden');
-    }
+    $('#solo-ans-mean').textContent = it.m;
     $('#solo-ans-hint').textContent = it.e;
 
     updateSoloHud();
 
-    if (isOk) {
-      // 正解時は1.05秒でテンポよく自動送り（タップで即スキップも可能）
-      $('#btn-solo-next').classList.remove('hidden');
-      $('#btn-solo-next').textContent = 'つぎへ ▶（自動進行中）';
-      solo.autoTimer = setTimeout(nextSoloCard, 1050);
-    } else {
-      $('#btn-solo-next').classList.remove('hidden');
-      $('#btn-solo-next').textContent = 'おぼえた！つぎへ ▶';
-    }
+    // 「つぎへ」をタップするまで次の問題に進まない
+    const nextBtn = $('#btn-solo-next');
+    nextBtn.classList.remove('hidden');
+    nextBtn.textContent = solo.queue.length === 0 ? '結果を見る ▶' : 'つぎへ ▶';
   }
 
-  // ---- フラッシュめくり（読み特化・意味常時表示） ----
+  // ---- フラッシュめくり（解答後に読み・意味・例文を表示） ----
   function renderFlashCard() {
     const cur = solo.current;
     const it = cur.item;
@@ -484,12 +469,11 @@
     const card = $('#flash-card');
     card.classList.remove('flipped', 'swipe-know', 'swipe-again');
     $('#flash-cat-tag').textContent = (cur.isRetry ? '🔁 リトライ · ' : '') + lv.badge + ' ' + lv.short;
-    $('#flash-state-tag').textContent = 'タップで読みを見る';
+    $('#flash-state-tag').textContent = 'タップで答えを見る';
 
     const kEl = $('#flash-kanji');
     kEl.textContent = it.k;
     kEl.classList.toggle('long-word', it.k.length >= 3);
-    $('#flash-meaning-text').textContent = it.m;
 
     $('#flash-front-tip').classList.remove('hidden');
     $('#flash-back').classList.add('hidden');
@@ -498,12 +482,14 @@
 
     $('#flash-read').textContent = it.r;
     $('#flash-sub').textContent = it.sub;
+    $('#flash-mean').textContent = it.m;
     $('#flash-example').textContent = it.e;
   }
 
   function flipFlashCard() {
     if (!solo.current || solo.style !== 'flash' || solo.flipped) return;
     solo.flipped = true;
+    solo.flipElapsed = Math.max(150, performance.now() - solo.qStartAt);
     const it = solo.current.item;
     $('#flash-card').classList.add('flipped');
     $('#flash-state-tag').textContent = 'おぼえた？';
@@ -517,9 +503,10 @@
 
   function judgeFlashCard(known) {
     if (!solo.current || !solo.flipped) return;
+    solo.flipped = false;
     const cur = solo.current;
     const it = cur.item;
-    const elapsed = Math.max(150, performance.now() - solo.qStartAt);
+    const elapsed = solo.flipElapsed || Math.max(150, performance.now() - solo.qStartAt);
     solo.totalMs += elapsed;
     solo.ansCount++;
 
@@ -591,7 +578,7 @@
   const battle = {
     level: 'g12',
     target: 7,
-    qtype: 'read',    // 'read'（読み特化・意味常時表示） | 'mean'（意味クイズ別モード）
+    qtype: 'read',    // 'read'（読みバトル） | 'mean'（意味クイズ別モード）
     handicap: 'none', // 'none' | 'p1' | 'p2'
     p1Score: 0,
     p2Score: 0,
@@ -640,6 +627,17 @@
     $('#bridge-goal').textContent = battle.target + '点先取';
   }
 
+  function showBattleTeach(item) {
+    $('#screen-battle').classList.add('round-over');
+    $('#battle-teach-title').textContent = item.k + '（' + item.r + '）';
+    $('#battle-teach-sub').textContent = item.sub;
+    $('#battle-teach-mean').textContent = item.m;
+    $('#battle-teach-example').textContent = item.e;
+    const isFinished = battle.p1Score >= battle.target || battle.p2Score >= battle.target;
+    $('#btn-battle-next').textContent = isFinished ? '結果を見る ▶' : 'つぎへ ▶';
+    $('#battle-teach').classList.remove('hidden');
+  }
+
   function nextBattleRound() {
     if (battle.nextTimer) { clearTimeout(battle.nextTimer); battle.nextTimer = null; }
     if (battle.p1LockTimer) { clearTimeout(battle.p1LockTimer); battle.p1LockTimer = null; }
@@ -661,6 +659,7 @@
     battle.p2Locked = false;
 
     updateBattleScoreUI();
+    $('#screen-battle').classList.remove('round-over');
     $('#battle-teach').classList.add('hidden');
 
     const promptTxt = qType === 'mean' ? 'いみは どれ？' : 'よみかたは？';
@@ -671,15 +670,6 @@
       const kEl = $('#b-' + side + '-kanji');
       kEl.textContent = item.k;
       kEl.classList.toggle('long-word', item.k.length >= 3);
-
-      // 読みバトルでは意味を常時表示（意味クイズバトルでは非表示）
-      const mEl = $('#b-' + side + '-meaning');
-      if (qType === 'read') {
-        mEl.textContent = item.m;
-        mEl.classList.remove('hidden');
-      } else {
-        mEl.classList.add('hidden');
-      }
 
       const msgEl = $('#b-' + side + '-msg');
       msgEl.classList.add('hidden');
@@ -721,6 +711,10 @@
 
     if (isOk) {
       battle.roundOver = true;
+      if (battle.p1LockTimer) { clearTimeout(battle.p1LockTimer); battle.p1LockTimer = null; }
+      if (battle.p2LockTimer) { clearTimeout(battle.p2LockTimer); battle.p2LockTimer = null; }
+      if (battle.handicapTimer) { clearTimeout(battle.handicapTimer); battle.handicapTimer = null; }
+
       if (side === 'p1') battle.p1Score++; else battle.p2Score++;
       updateBattleScoreUI();
       recordResult(item.id, true);
@@ -740,15 +734,11 @@
       loseMsg.textContent = 'おしい！ ' + item.r;
       loseMsg.className = 'battle-flash-msg';
 
-      const teach = $('#battle-teach');
-      teach.textContent = item.k + '（' + item.r + '）＝ ' + item.m;
-      teach.classList.remove('hidden');
+      showBattleTeach(item);
 
       battle.history.push({ item, missed: false });
       Sound.stamp();
       Sound.speak(item.r);
-
-      battle.nextTimer = setTimeout(nextBattleRound, 1350);
     } else {
       // おてつき：そのサイドだけ 1.2秒ロック（相手は横取りチャンス！）
       battle[side + 'Locked'] = true;
@@ -763,13 +753,20 @@
       // 両者ともおてつきした場合は答えを見せて次へ（デッドロック防止）
       if (battle.p1Locked && battle.p2Locked) {
         battle.roundOver = true;
+        if (battle.p1LockTimer) { clearTimeout(battle.p1LockTimer); battle.p1LockTimer = null; }
+        if (battle.p2LockTimer) { clearTimeout(battle.p2LockTimer); battle.p2LockTimer = null; }
+        if (battle.handicapTimer) { clearTimeout(battle.handicapTimer); battle.handicapTimer = null; }
+
+        $$('#screen-battle .battle-choices .choice-btn').forEach(b => {
+          b.disabled = true;
+          if (b.dataset.ok === '1') b.classList.add('correct');
+          else if (!b.classList.contains('wrong')) b.classList.add('dim');
+        });
+
         recordResult(item.id, false);
         battle.history.push({ item, missed: true });
-        const teach = $('#battle-teach');
-        teach.textContent = '正解：' + item.k + '（' + item.r + '）＝ ' + item.m;
-        teach.classList.remove('hidden');
+        showBattleTeach(item);
         Sound.speak(item.r);
-        battle.nextTimer = setTimeout(nextBattleRound, 1550);
         return;
       }
 
@@ -802,7 +799,7 @@
   // ================= 家族リレー協力 =================
   const relay = {
     members: [],
-    qtype: 'read',    // 'read'（読み特化・意味常時表示） | 'mean'（意味クイズ別モード）
+    qtype: 'read',    // 'read'（読みリレー） | 'mean'（意味クイズ別モード）
     burst: 2,
     runnerIdx: 0,
     leftInTurn: 2,
@@ -963,15 +960,6 @@
     kEl.textContent = item.k;
     kEl.classList.toggle('long-word', item.k.length >= 3);
 
-    // 読みリレーでは意味を常に表示（意味クイズリレーでは非表示）
-    const meanWrap = $('#relay-meaning-always');
-    if (qType === 'read') {
-      meanWrap.classList.remove('hidden');
-      $('#relay-meaning-text').textContent = item.m;
-    } else {
-      meanWrap.classList.add('hidden');
-    }
-
     $('#relay-ribbon').classList.add('hidden');
     $('#btn-relay-next').classList.add('hidden');
 
@@ -990,7 +978,6 @@
     relay.answered = true;
     const isOk = btn.dataset.ok === '1';
     const item = relay.current.item;
-    const qType = relay.current.qType;
     const runner = relay.members[relay.runnerIdx];
     runner.tried++;
     relay.leftInTurn--;
@@ -1027,13 +1014,7 @@
     $('#relay-judge').textContent = isOk ? '◎ ナイス！バトンをつないだ！' : '✕ おしい！（ハート -1）';
     $('#relay-ans-read').textContent = item.r;
     $('#relay-ans-sub').textContent = item.sub;
-    const ansMean = $('#relay-ans-mean');
-    if (qType === 'mean') {
-      ansMean.classList.remove('hidden');
-      ansMean.textContent = item.m;
-    } else {
-      ansMean.classList.add('hidden');
-    }
+    $('#relay-ans-mean').textContent = item.m;
     $('#relay-ans-hint').textContent = item.e;
 
     const nextBtn = $('#btn-relay-next');
@@ -1044,7 +1025,7 @@
       const nextRunner = relay.members[(relay.runnerIdx + 1) % relay.members.length];
       nextBtn.textContent = 'つぎの走者（' + nextRunner.name + '）へバトンタッチ ▶';
     } else {
-      nextBtn.textContent = 'つぎの問題へ ▶';
+      nextBtn.textContent = 'つぎへ ▶';
     }
   }
 
@@ -1233,10 +1214,6 @@
   });
 
   $('#btn-solo-next').addEventListener('click', () => { Sound.tap(); nextSoloCard(); });
-  $('#solo-card').addEventListener('click', e => {
-    if (e.target.closest('.speak-mini')) return;
-    if (solo.answered) nextSoloCard();
-  });
 
   $('#btn-solo-speak').addEventListener('click', e => {
     e.stopPropagation();
@@ -1310,6 +1287,7 @@
   $('#btn-battle-speak').addEventListener('click', () => {
     if (battle.current) Sound.speak(battle.current.item.r);
   });
+  $('#btn-battle-next').addEventListener('click', () => { Sound.tap(); nextBattleRound(); });
   $('#b-p1-choices').addEventListener('click', e => {
     const btn = e.target.closest('.choice-btn');
     if (btn && !btn.disabled) handleBattleTap(btn);
