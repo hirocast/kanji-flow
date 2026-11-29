@@ -176,6 +176,25 @@ if (!KD || !Array.isArray(KD.ITEMS) || !Array.isArray(KD.LEVELS)) {
       }
     }
 
+    // 東京式標準アクセント定義(ACCENTS)の必須＆拍数範囲チェック
+    const moraCount = [...it.r].filter(ch => !/[ぁぃぅぇぉゃゅょゎ]/.test(ch)).length;
+    if (it.acc === null || it.acc === undefined) {
+      fail(`[${it.id}] ${it.k} の標準アクセント(ACCENTS)が未定義です`);
+    } else if (typeof it.acc === 'number') {
+      if (!Number.isInteger(it.acc) || it.acc < 0 || it.acc > moraCount) {
+        fail(`[${it.id}] ${it.k} のアクセント型(${it.acc})が拍数(${moraCount})の範囲外です`);
+      }
+    } else if (typeof it.acc === 'string' && /^\d+:\d+\+\d+$/.test(it.acc)) {
+      const [spStr, pair] = it.acc.split(':');
+      const sp = Number(spStr);
+      const [a1, a2] = pair.split('+').map(Number);
+      if (sp < 1 || sp >= moraCount || a1 < 0 || a1 > sp || a2 < 0 || a2 > (moraCount - sp)) {
+        fail(`[${it.id}] ${it.k} の複合アクセント(${it.acc})が拍数(${moraCount})と不整合です`);
+      }
+    } else {
+      fail(`[${it.id}] ${it.k} のアクセント形式が不正です: ${JSON.stringify(it.acc)}`);
+    }
+
     // 音声読み上げテキストの音韻一致＆語中・語末「は/へ」助詞誤読防止チェック
     const sp = typeof KD.speechText === 'function' ? KD.speechText(it) : it.r;
     if (!sp || typeof sp !== 'string') {
@@ -194,7 +213,14 @@ if (!KD || !Array.isArray(KD.ITEMS) || !Array.isArray(KD.LEVELS)) {
     }
   }
 
-  // SPEECH_HINTS のキー存在チェック
+  // ACCENTS / SPEECH_HINTS のキー存在チェック
+  if (KD.ACCENTS && typeof KD.ACCENTS === 'object') {
+    for (const k of Object.keys(KD.ACCENTS)) {
+      if (!seenKanji.has(k)) {
+        fail(`ACCENTS に存在しない漢字キーがあります: "${k}"`);
+      }
+    }
+  }
   if (KD.SPEECH_HINTS && typeof KD.SPEECH_HINTS === 'object') {
     for (const k of Object.keys(KD.SPEECH_HINTS)) {
       if (!seenKanji.has(k)) {
@@ -203,12 +229,50 @@ if (!KD || !Array.isArray(KD.ITEMS) || !Array.isArray(KD.LEVELS)) {
     }
   }
 
+  // 4. 事前生成音声(audio/kXXX.mp3)＆ audio/manifest.json の完全整合チェック
+  const audioDir = path.join(ROOT, 'audio');
+  const manifestPath = path.join(audioDir, 'manifest.json');
+  if (!fs.existsSync(manifestPath)) {
+    fail('audio/manifest.json が存在しません（python3 scripts/gen_audio.py を実行してください）');
+  } else {
+    let audioManifest = null;
+    try {
+      audioManifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
+    } catch (e) {
+      fail('audio/manifest.json の JSON パースに失敗しました: ' + e.message);
+    }
+    const mItems = audioManifest && audioManifest.items ? audioManifest.items : {};
+    for (const it of ITEMS) {
+      const mp3 = path.join(audioDir, `${it.id}.mp3`);
+      if (!fs.existsSync(mp3)) {
+        fail(`[${it.id}] ${it.k} の音声ファイル audio/${it.id}.mp3 がありません（gen_audio.py を実行してください）`);
+        continue;
+      }
+      const stat = fs.statSync(mp3);
+      if (stat.size < 700) {
+        fail(`[${it.id}] ${it.k} の音声ファイル audio/${it.id}.mp3 のサイズが小さすぎます (${stat.size}B)`);
+      }
+      const meta = mItems[it.id];
+      if (!meta) {
+        fail(`[${it.id}] ${it.k} が audio/manifest.json に登録されていません`);
+      } else {
+        if (meta.k !== it.k || meta.r !== it.r || String(meta.acc) !== String(it.acc)) {
+          fail(`[${it.id}] ${it.k} の音声マニフェストが最新データと不一致です（manifest: ${meta.k}/${meta.r}/${meta.acc} vs data: ${it.k}/${it.r}/${it.acc} → gen_audio.py を再実行してください）`);
+        }
+      }
+    }
+    const extraAudio = Object.keys(mItems).filter(id => !seenIds.has(id));
+    if (extraAudio.length) {
+      warn(`audio/manifest.json に未使用のIDがあります: ${extraAudio.join(', ')}`);
+    }
+  }
+
   // BY_ID の整合チェック
   if (Object.keys(BY_ID).length !== ITEMS.length) {
     fail(`BY_ID 件数(${Object.keys(BY_ID).length}) !== ITEMS 件数(${ITEMS.length})`);
   }
 
-  console.log(`✅ KanjiData checked: ${ITEMS.length} items across ${validCats.size} levels (ver ${bootVer})`);
+  console.log(`✅ KanjiData & Audio checked: ${ITEMS.length} items across ${validCats.size} levels (ver ${bootVer})`);
 }
 
 if (warnings.length) {
@@ -220,4 +284,4 @@ if (errors.length) {
   errors.forEach(e => console.error('  - ' + e));
   process.exit(1);
 }
-console.log('✅ All syntax, version, CSP, kanji, example, and distractor checks passed!');
+console.log('✅ All syntax, version, CSP, kanji, accent, audio, example, and distractor checks passed!');

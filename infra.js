@@ -1478,6 +1478,7 @@
         '<span class="set-ver">カンジフロー v' + esc(window.KF_APP_VER || '-') + '（全' + (KD ? KD.ITEMS.length : 465) + '語）</span>' +
         '<button type="button" class="link-danger" id="btn-set-reset">学習記録をリセット</button>' +
       '</div>' +
+      '<div class="set-credit">音声：VOICEVOX Nemo（標準アクセント対応）</div>' +
     '</div>';
   document.body.appendChild(settingsModal);
   wireBackdropClose('kf-settings-modal');
@@ -1607,12 +1608,17 @@
     $('#dev-list-body').innerHTML = items.map(it => {
       const lv = lvMap[it.cat] || { badge: '', short: it.cat };
       const wrongs = Array.isArray(it.wrongs) ? it.wrongs : [];
+      const pitchTxt = typeof KD.formatPitch === 'function' ? KD.formatPitch(it) : it.r;
       return '<div class="dev-row">' +
         '<div class="dev-row-top">' +
           '<span class="dev-id">' + esc(it.id) + '</span>' +
           '<span class="dev-cat">' + lv.badge + ' ' + esc(lv.short) + '</span>' +
           '<strong class="dev-k">' + esc(it.k) + '</strong>' +
-          '<button type="button" class="dev-jump-mini" data-dev-jump="' + esc(it.id) + '">▶ 出題</button>' +
+          '<span class="dev-acc">🎵 ' + esc(pitchTxt) + '</span>' +
+          '<span class="dev-row-actions">' +
+            '<button type="button" class="dev-speak-mini" data-speak-id="' + esc(it.id) + '" aria-label="音声を試聴">🔊</button>' +
+            '<button type="button" class="dev-jump-mini" data-dev-jump="' + esc(it.id) + '">▶ 出題</button>' +
+          '</span>' +
         '</div>' +
         '<div class="dev-choices">' +
           '<span class="dev-ch ok">◎ ' + esc(it.r) + '</span>' +

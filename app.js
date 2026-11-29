@@ -517,6 +517,7 @@
   function renderQuizCard() {
     const cur = solo.current;
     const it = cur.item;
+    if (Sound && typeof Sound.preload === 'function') Sound.preload(it);
     const lv = levelMeta(it.cat);
     const qType = solo.mode;
     cur.activeQType = qType;
@@ -574,7 +575,7 @@
         if (!solo.missedIds.has(it.id)) solo.correctFirst++;
       }
       Sound.correct(solo.combo);
-      Sound.speak(it);
+      Sound.speak(it, { delay: 0.13 });
     } else {
       solo.combo = 0;
       solo.missedIds.add(it.id);
@@ -583,7 +584,7 @@
       solo.queue.splice(insertAt, 0, { item: it, qType: cur.activeQType, isRetry: true });
       if (!cur.isRetry) solo.doneCount++;
       Sound.wrong();
-      Sound.speak(it);
+      Sound.speak(it, { delay: 0.13 });
     }
 
     // おさらいリストに重複なく登録
@@ -616,6 +617,7 @@
   function renderFlashCard() {
     const cur = solo.current;
     const it = cur.item;
+    if (Sound && typeof Sound.preload === 'function') Sound.preload(it);
     const lv = levelMeta(it.cat);
 
     const card = $('#flash-card');
@@ -650,7 +652,7 @@
     $('#btn-flash-reveal').classList.add('hidden');
     $('#flash-judge-row').classList.remove('hidden');
     Sound.flip();
-    Sound.speak(it);
+    Sound.speak(it, { delay: 0.06 });
   }
 
   function judgeFlashCard(known) {
@@ -813,6 +815,7 @@
     battle.round++;
     battle.current = { item, qType };
     battle.roundOver = false;
+    if (Sound && typeof Sound.preload === 'function') Sound.preload(item);
     battle.p1Locked = false;
     battle.p2Locked = false;
 
@@ -897,7 +900,7 @@
 
       battle.history.push({ item, missed: false });
       Sound.stamp();
-      Sound.speak(item);
+      Sound.speak(item, { delay: 0.12 });
     } else {
       // おてつき：そのサイドだけ 1.2秒ロック（相手は横取りチャンス！）
       battle[side + 'Locked'] = true;
@@ -925,7 +928,7 @@
         recordResult(item.id, false);
         battle.history.push({ item, missed: true });
         showBattleTeach(item);
-        Sound.speak(item);
+        Sound.speak(item, { delay: 0.12 });
         return;
       }
 
@@ -1105,6 +1108,7 @@
     const qType = relay.qtype === 'mean' ? 'mean' : 'read';
     relay.current = { item, qType };
     relay.answered = false;
+    if (Sound && typeof Sound.preload === 'function') Sound.preload(item);
 
     updateRelayHud();
     $('#relay-cur-name').textContent = '🏃 ' + runner.name;
@@ -1154,12 +1158,12 @@
       relay.combo++;
       if (relay.combo > relay.maxCombo) relay.maxCombo = relay.combo;
       Sound.correct(relay.combo);
-      Sound.speak(item);
+      Sound.speak(item, { delay: 0.13 });
     } else {
       relay.combo = 0;
       relay.hearts = Math.max(0, relay.hearts - 1);
       Sound.wrong();
-      Sound.speak(item);
+      Sound.speak(item, { delay: 0.13 });
     }
 
     relay.history.push({ item, missed: !isOk });

@@ -37,7 +37,36 @@
   node scripts/extract_feedback_img.mjs <番号>
   ```
 - **開発者専用デバッグバー**:
-  URL に `?dev=1` を付けて開く（または「⚙️ 設定」から ON）と、ID/漢字ジャンプ・リザルト画面プレビュー・全465語誤読選択肢一覧チェックが使えます（`?dev=0` で OFF）。
+  URL に `?dev=1` を付けて開く（または「⚙️ 設定」から ON）と、ID/漢字ジャンプ・リザルト画面プレビュー・全465語の誤読選択肢＆アクセント型（`🎵 に＼りつ・はいはん [1+0]`）＋ 🔊 1タップ試聴チェックが使えます（`?dev=0` で OFF）。
+- **新しい語彙を追加するときのイントネーション確認・音声生成フロー（必須手順）**:
+  0. **初回環境セットアップ（未導入VMのみ）**:
+     ```bash
+     bash scripts/setup_voicevox.sh
+     ```
+  1. **辞書照合で標準アクセントを確認**:
+     ```bash
+     python3 scripts/check_accent.py --lookup 漢字1:よみ1 漢字2:よみ2
+     ```
+     国立国語研究所 UniDic から東京式標準アクセント候補（`0`: 平板、`1`: 頭高、`2..N`: 中高/尾高）を取得します。複合語・四字熟語（2句構成）や難読語は NHK日本語発音アクセント新辞典／Wiktionary等で裏取りし、2句構成の場合は `"前拍数:前核+後核"`（例: `'二律背反': '3:1+0'`）形式で確定します。
+  2. **`kanji_data.js` へ登録**:
+     `RAW`、`READ_DISTRACTORS`、`ACCENTS` の3か所に語彙・誤読選択肢・標準アクセントを追記します。
+  3. **全体照合・差分音声生成＆ピッチ自動検証**:
+     ```bash
+     python3 scripts/check_accent.py
+     python3 scripts/gen_audio.py
+     ```
+     `gen_audio.py` が未生成・変更分の語だけを VOICEVOX Nemo（女声1・ノーマル）で差分生成しつつ、`AudioQuery` のモーラピッチ（対数F0）が指定アクセント核と一致するか自動検証し、`audio/kXXX.mp3` と `audio/manifest.json` を更新します。
+  4. **CI 同等の最終整合検証**:
+     ```bash
+     node scripts/verify_kanji.mjs
+     ```
+     `ACCENTS` 定義漏れ・拍数範囲外・音声ファイル欠落・読み/アクセントと音声マニフェストの不一致をすべて自動検出します。
+  5. **スマホ実機での耳チェック**:
+     公開後、`?dev=1` の「📋 全465語」一覧から追加した語を検索し、アクセント表記と 🔊 ボタンで実際の音声を最終確認できます。
 - **更新リリース手順**:
   `version.json`（`version` / `date` / `headline` / `notes` / `history` 先頭）、`boot.js` の `window.KF_APP_VER`、`index.html` の `?v=...` を同一バージョンに揃えて `main` に push してください。
+
+## クレジット
+- 読み上げ音声：**VOICEVOX Nemo**（東京式標準アクセント対応・事前生成音声）
+
 
