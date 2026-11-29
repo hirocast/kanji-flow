@@ -175,6 +175,32 @@ if (!KD || !Array.isArray(KD.ITEMS) || !Array.isArray(KD.LEVELS)) {
         }
       }
     }
+
+    // 音声読み上げテキストの音韻一致＆語中・語末「は/へ」助詞誤読防止チェック
+    const sp = typeof KD.speechText === 'function' ? KD.speechText(it) : it.r;
+    if (!sp || typeof sp !== 'string') {
+      fail(`[${it.id}] ${it.k} の読み上げテキストが空です`);
+    } else {
+      const norm = sp
+        .replace(/\s+/g, '')
+        .replace(/[ァ-ン]/g, ch => String.fromCharCode(ch.charCodeAt(0) - 0x60))
+        .replace(/([おこそとのほもよろをごぞどぼぽょ])ー/g, '$1う');
+      if (norm !== it.r) {
+        fail(`[${it.id}] ${it.k} の読み上げテキスト "${sp}" が正答読み "${it.r}" と音韻不一致です (norm="${norm}")`);
+      }
+      if (/[はへ]/.test(sp.slice(1))) {
+        fail(`[${it.id}] ${it.k} の読み上げテキスト "${sp}" に助詞誤読リスクのあるひらがな「は/へ」が残っています`);
+      }
+    }
+  }
+
+  // SPEECH_HINTS のキー存在チェック
+  if (KD.SPEECH_HINTS && typeof KD.SPEECH_HINTS === 'object') {
+    for (const k of Object.keys(KD.SPEECH_HINTS)) {
+      if (!seenKanji.has(k)) {
+        fail(`SPEECH_HINTS に存在しない漢字キーがあります: "${k}"`);
+      }
+    }
   }
 
   // BY_ID の整合チェック

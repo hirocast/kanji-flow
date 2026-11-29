@@ -247,6 +247,7 @@
 
   function showScreen(name) {
     clearTimers();
+    if (Sound && typeof Sound.stopSpeak === 'function') Sound.stopSpeak();
     currentScreen = name;
     if (screenTrail[screenTrail.length - 1] !== name) {
       screenTrail.push(name);
@@ -489,6 +490,7 @@
 
   function nextSoloCard() {
     if (solo.autoTimer) { clearTimeout(solo.autoTimer); solo.autoTimer = null; }
+    if (Sound && typeof Sound.stopSpeak === 'function') Sound.stopSpeak();
     if (solo.queue.length === 0) {
       showSoloResult();
       return;
@@ -572,7 +574,7 @@
         if (!solo.missedIds.has(it.id)) solo.correctFirst++;
       }
       Sound.correct(solo.combo);
-      Sound.speak(it.r);
+      Sound.speak(it);
     } else {
       solo.combo = 0;
       solo.missedIds.add(it.id);
@@ -581,7 +583,7 @@
       solo.queue.splice(insertAt, 0, { item: it, qType: cur.activeQType, isRetry: true });
       if (!cur.isRetry) solo.doneCount++;
       Sound.wrong();
-      Sound.speak(it.r);
+      Sound.speak(it);
     }
 
     // おさらいリストに重複なく登録
@@ -648,7 +650,7 @@
     $('#btn-flash-reveal').classList.add('hidden');
     $('#flash-judge-row').classList.remove('hidden');
     Sound.flip();
-    Sound.speak(it.r);
+    Sound.speak(it);
   }
 
   function judgeFlashCard(known) {
@@ -795,6 +797,7 @@
 
   function nextBattleRound() {
     if (battle.nextTimer) { clearTimeout(battle.nextTimer); battle.nextTimer = null; }
+    if (Sound && typeof Sound.stopSpeak === 'function') Sound.stopSpeak();
     if (battle.p1LockTimer) { clearTimeout(battle.p1LockTimer); battle.p1LockTimer = null; }
     if (battle.p2LockTimer) { clearTimeout(battle.p2LockTimer); battle.p2LockTimer = null; }
     if (battle.handicapTimer) { clearTimeout(battle.handicapTimer); battle.handicapTimer = null; }
@@ -894,7 +897,7 @@
 
       battle.history.push({ item, missed: false });
       Sound.stamp();
-      Sound.speak(item.r);
+      Sound.speak(item);
     } else {
       // おてつき：そのサイドだけ 1.2秒ロック（相手は横取りチャンス！）
       battle[side + 'Locked'] = true;
@@ -922,7 +925,7 @@
         recordResult(item.id, false);
         battle.history.push({ item, missed: true });
         showBattleTeach(item);
-        Sound.speak(item.r);
+        Sound.speak(item);
         return;
       }
 
@@ -1086,6 +1089,7 @@
 
   function nextRelayQuestion() {
     if (relay.autoTimer) { clearTimeout(relay.autoTimer); relay.autoTimer = null; }
+    if (Sound && typeof Sound.stopSpeak === 'function') Sound.stopSpeak();
     if (relay.hearts <= 0) {
       finishRelay();
       return;
@@ -1150,12 +1154,12 @@
       relay.combo++;
       if (relay.combo > relay.maxCombo) relay.maxCombo = relay.combo;
       Sound.correct(relay.combo);
-      Sound.speak(item.r);
+      Sound.speak(item);
     } else {
       relay.combo = 0;
       relay.hearts = Math.max(0, relay.hearts - 1);
       Sound.wrong();
-      Sound.speak(item.r);
+      Sound.speak(item);
     }
 
     relay.history.push({ item, missed: !isOk });
@@ -1294,7 +1298,7 @@
     $('#detail-stats').textContent = 'せいかい ' + r.ok + '回 ／ まちがい ' + r.ng + '回' + (r.m >= 3 ? ' ｜ 極マスター！' : '');
     $('#kanji-detail-modal').classList.remove('hidden');
     Sound.tap();
-    Sound.speak(it.r);
+    Sound.speak(it);
   }
 
   // ================= イベント配線 =================
@@ -1371,12 +1375,12 @@
 
   $('#btn-solo-speak').addEventListener('click', e => {
     e.stopPropagation();
-    if (solo.current) Sound.speak(solo.current.item.r);
+    if (solo.current) Sound.speak(solo.current.item);
   });
 
   $('#btn-flash-speak').addEventListener('click', e => {
     e.stopPropagation();
-    if (solo.current) Sound.speak(solo.current.item.r);
+    if (solo.current) Sound.speak(solo.current.item);
   });
 
   $('#flash-card').addEventListener('click', e => {
@@ -1439,7 +1443,7 @@
   $('#btn-battle-start').addEventListener('click', startBattle);
   $('#btn-battle-exit').addEventListener('click', () => { Sound.tap(); showScreen('home'); });
   $('#btn-battle-speak').addEventListener('click', () => {
-    if (battle.current) Sound.speak(battle.current.item.r);
+    if (battle.current) Sound.speak(battle.current.item);
   });
   $('#btn-battle-next').addEventListener('click', () => { Sound.tap(); nextBattleRound(); });
   $('#b-p1-choices').addEventListener('click', e => {
@@ -1491,7 +1495,7 @@
   });
   $('#btn-relay-next').addEventListener('click', () => { Sound.tap(); nextRelayQuestion(); });
   $('#btn-relay-speak').addEventListener('click', () => {
-    if (relay.current) Sound.speak(relay.current.item.r);
+    if (relay.current) Sound.speak(relay.current.item);
   });
   $('#btn-relay-again').addEventListener('click', startRelay);
   $('#btn-relay-home').addEventListener('click', () => { Sound.tap(); showScreen('home'); });
@@ -1529,7 +1533,7 @@
     if (e.target === $('#kanji-detail-modal')) $('#kanji-detail-modal').classList.add('hidden');
   });
   $('#btn-detail-speak').addEventListener('click', () => {
-    if (zukan.activeItem) Sound.speak(zukan.activeItem.r);
+    if (zukan.activeItem) Sound.speak(zukan.activeItem);
   });
 
   // おさらいリスト共通タップ読み上げ
@@ -1537,7 +1541,7 @@
     const btn = e.target.closest('[data-speak-id]');
     if (!btn) return;
     const it = BY_ID[btn.dataset.speakId];
-    if (it) Sound.speak(it.r);
+    if (it) Sound.speak(it);
   });
 
   // キーボードショートカット（PC・iPadキーボードでさらに高速暗記！）
@@ -1643,7 +1647,8 @@
       stage,
       trail: screenTrail.join(' → '),
       audio: 'SE:' + (state.sfx ? 'ON' : 'OFF') + ' / 読み上げ:' + (state.speech ? 'ON' : 'OFF') +
-        ' / AudioCtx:' + (typeof Sound.getCtxState === 'function' ? Sound.getCtxState() : 'unknown')
+        ' / AudioCtx:' + (typeof Sound.getCtxState === 'function' ? Sound.getCtxState() : 'unknown') +
+        (typeof Sound.getSpeechInfo === 'function' ? (' / ' + Sound.getSpeechInfo()) : '')
     };
   }
 

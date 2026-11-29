@@ -6,6 +6,44 @@
   let ctx = null;
   let sfxOn = true;
   let speechOn = true;
+  let jaVoice = null;
+  let lastSpoken = '';
+
+  function pickJaVoice() {
+    if (!global.speechSynthesis || typeof global.speechSynthesis.getVoices !== 'function') return null;
+    try {
+      const voices = global.speechSynthesis.getVoices() || [];
+      if (!voices.length) return jaVoice;
+      const jaList = voices.filter(v => v && /^ja(?:[-_]|$)/i.test(v.lang || ''));
+      if (!jaList.length) return null;
+      jaVoice =
+        jaList.find(v => v.localService && v.default) ||
+        jaList.find(v => v.default) ||
+        jaList.find(v => v.localService) ||
+        jaList[0];
+      return jaVoice;
+    } catch (e) {
+      return jaVoice;
+    }
+  }
+
+  if (global.speechSynthesis) {
+    pickJaVoice();
+    try {
+      if (typeof global.speechSynthesis.addEventListener === 'function') {
+        global.speechSynthesis.addEventListener('voiceschanged', pickJaVoice);
+      }
+    } catch (e) {}
+  }
+
+  function resolveSpeechText(target) {
+    if (!target) return '';
+    if (global.KanjiData && typeof global.KanjiData.speechText === 'function') {
+      return global.KanjiData.speechText(target);
+    }
+    if (typeof target === 'object') return String(target.sp || target.r || '');
+    return String(target);
+  }
 
   function ensureCtx() {
     if (!ctx) {
@@ -99,16 +137,36 @@
       return ctx ? ctx.state : '未起動';
     },
 
-    // 日本語音声読み上げ（読み方を耳からも高速インプット！）
-    speak(text) {
-      if (!speechOn || !text || !global.speechSynthesis) return;
+    // 診断用：選択中の日本語ボイス＆直近発話テキスト
+    getSpeechInfo() {
+      const v = pickJaVoice();
+      const vName = v && v.name ? v.name : 'auto';
+      return 'Voice:' + vName + (lastSpoken ? (' / 直近:' + lastSpoken) : '');
+    },
+
+    stopSpeak() {
+      if (global.speechSynthesis) {
+        try { global.speechSynthesis.cancel(); } catch (e) {}
+      }
+    },
+
+    // 日本語音声読み上げ（読み方を耳からもクリアにインプット！）
+    // iOS Safari のユーザージェスチャ制約を守るため、常に同期的に speak() を呼ぶ
+    speak(target) {
+      if (!speechOn || !target || !global.speechSynthesis) return;
+      const text = resolveSpeechText(target);
+      if (!text) return;
       try {
         global.speechSynthesis.cancel();
-        const u = new SpeechSynthesisUtterance(String(text));
+        const u = new SpeechSynthesisUtterance(text);
         u.lang = 'ja-JP';
-        u.rate = 1.08;
-        u.pitch = 1.02;
-        u.volume = 0.92;
+        const v = pickJaVoice();
+        if (v) u.voice = v;
+        // 1音1音（特に「はい」「たい」などの母音連続）が潰れない標準寄りの速度
+        u.rate = 0.95;
+        u.pitch = 1.0;
+        u.volume = 0.95;
+        lastSpoken = text;
         global.speechSynthesis.speak(u);
       } catch (e) {}
     }

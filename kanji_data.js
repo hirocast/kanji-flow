@@ -989,16 +989,64 @@
     '蛇足': ['じゃそく', 'へびあし', 'だぞく']
   };
 
-  const ITEMS = RAW.map((row, idx) => ({
-    id: 'k' + String(idx + 1).padStart(3, '0'),
-    cat: row[0],
-    k: row[1],
-    r: row[2],
-    sub: row[3],
-    m: row[4],
-    e: row[5],
-    wrongs: READ_DISTRACTORS[row[1]] || null
-  }));
+  // 音声読み上げ用テキスト最適化（TTSによる助詞「は/へ」誤読や四字熟語の母音脱落・誤分割を防止）
+  // ※ 元の正答読み(r)と音韻的に完全一致することが verify_kanji.mjs で自動検証される
+  const SPEECH_HINTS = {
+    // 語中に「は」「へ」を含み、ひらがな入力だと助詞「わ」「え」誤読や母音脱落が起きやすい語
+    '普遍': 'フヘン',
+    '小春日和': 'コハル ビヨリ',
+    '自発的': 'ジハツテキ',
+    '希薄': 'キハク',
+    '規範': 'キハン',
+    '二律背反': 'ニリツ ハイハン',
+    '退廃': 'タイハイ',
+    '丁々発止': 'チョーチョー ハッシ',
+    // 四字熟語・長い複合語（2+2の自然な区切りで1音1音を明瞭に読み上げる）
+    '固定観念': 'こてい かんねん',
+    '切磋琢磨': 'せっさ たくま',
+    '温故知新': 'おんこ ちしん',
+    '一期一会': 'いちご いちえ',
+    '明鏡止水': 'めいきょう しすい',
+    '画竜点睛': 'がりょう てんせい',
+    '臥薪嘗胆': 'がしん しょうたん',
+    '捲土重来': 'けんど ちょうらい',
+    '縦横無尽': 'じゅうおう むじん',
+    '諸行無常': 'しょぎょう むじょう',
+    '侃々諤々': 'かんかん がくがく',
+    '面目躍如': 'めんもく やくじょ'
+  };
+
+  function hiraToSafeKata(hira) {
+    const kata = String(hira || '').replace(/[ぁ-ん]/g, ch => String.fromCharCode(ch.charCodeAt(0) + 0x60));
+    return kata.replace(/([オコソトノホモヨロヲゴゾドボポョ])ウ/g, '$1ー');
+  }
+
+  function speechText(item) {
+    if (!item) return '';
+    if (typeof item === 'string') {
+      return /[はへ]/.test(item.slice(1)) ? hiraToSafeKata(item) : item;
+    }
+    if (SPEECH_HINTS[item.k]) return SPEECH_HINTS[item.k];
+    const r = String(item.r || '');
+    // フォールバック：将来追加された語でも語中・語末に「は」「へ」があれば自動でカタカナ化
+    if (/[はへ]/.test(r.slice(1))) return hiraToSafeKata(r);
+    return r;
+  }
+
+  const ITEMS = RAW.map((row, idx) => {
+    const it = {
+      id: 'k' + String(idx + 1).padStart(3, '0'),
+      cat: row[0],
+      k: row[1],
+      r: row[2],
+      sub: row[3],
+      m: row[4],
+      e: row[5],
+      wrongs: READ_DISTRACTORS[row[1]] || null
+    };
+    it.sp = speechText(it);
+    return it;
+  });
 
   const BY_ID = Object.create(null);
   const BY_CAT = Object.create(null);
@@ -1069,6 +1117,8 @@
     ITEMS,
     BY_ID,
     BY_CAT,
+    SPEECH_HINTS,
+    speechText,
     getPool,
     buildChoices
   };
