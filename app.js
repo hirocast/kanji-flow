@@ -382,6 +382,7 @@
 
     const choices = buildChoices(it, qType, 4);
     const grid = $('#solo-choices');
+    grid.classList.remove('hidden');
     grid.classList.toggle('mean-layout', qType === 'mean');
     grid.innerHTML = choices.map((c, idx) => (
       '<button type="button" class="choice-btn" data-ok="' + (c.correct ? '1' : '0') + '" data-idx="' + idx + '">' +
@@ -400,12 +401,7 @@
     solo.totalMs += elapsed;
     solo.ansCount++;
 
-    $$('#solo-choices .choice-btn').forEach(b => {
-      b.disabled = true;
-      if (b.dataset.ok === '1') b.classList.add('correct');
-      else if (b === btn && !isOk) b.classList.add('wrong');
-      else b.classList.add('dim');
-    });
+    $('#solo-choices').classList.add('hidden');
 
     const rec = recordResult(it.id, isOk);
     renderMasteryDots($('#solo-mastery-dots'), rec);
@@ -965,6 +961,7 @@
 
     const choices = buildChoices(item, qType, 4);
     const grid = $('#relay-choices');
+    grid.classList.remove('hidden');
     grid.classList.toggle('mean-layout', qType === 'mean');
     grid.innerHTML = choices.map(c => (
       '<button type="button" class="choice-btn" data-ok="' + (c.correct ? '1' : '0') + '">' +
@@ -982,12 +979,7 @@
     runner.tried++;
     relay.leftInTurn--;
 
-    $$('#relay-choices .choice-btn').forEach(b => {
-      b.disabled = true;
-      if (b.dataset.ok === '1') b.classList.add('correct');
-      else if (b === btn && !isOk) b.classList.add('wrong');
-      else b.classList.add('dim');
-    });
+    $('#relay-choices').classList.add('hidden');
 
     recordResult(item.id, isOk);
 

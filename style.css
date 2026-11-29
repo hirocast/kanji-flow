@@ -1331,17 +1331,15 @@ button, input, select {
 }
 
 .battle-screen.round-over .battle-half {
-  padding: 5px 8px 6px;
+  padding: 6px 8px 8px;
 }
 
 .battle-screen.round-over .battle-kanji {
-  font-size: clamp(26px, 8vw, 38px);
+  font-size: clamp(28px, 8.5vw, 40px);
 }
 
-.battle-screen.round-over .battle-choices .choice-btn {
-  min-height: 38px;
-  padding: 5px 8px;
-  font-size: 13px;
+.battle-screen.round-over .battle-choices {
+  display: none;
 }
 
 .battle-flash-msg {
